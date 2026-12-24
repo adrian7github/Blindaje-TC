@@ -1,0 +1,6 @@
+__pycache__/
+.venv*/
+*.log
+.streamlit/secrets.toml
+Proyecto*.json
+diagnostico-TC.txt
