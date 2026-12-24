@@ -1,0 +1,173 @@
+"""Aplicación local de contraste para los proyectos del calculador HTML."""
+
+from pathlib import Path
+import json
+import streamlit as st
+from motor import evaluar
+
+ROOT = Path(__file__).parent
+st.set_page_config(page_title="Blindaje TC · Contraste", layout="wide")
+st.caption("FÍSICA MÉDICA   /   REVISIÓN NUMÉRICA   /   1.0 RC9")
+st.title("Blindaje en tomografía")
+st.write(
+    "Contraste por bisección del cálculo nominal. Los ejemplos son educativos y requieren validación independiente."
+)
+from streamlit.components.v1 import declare_component
+
+editor = declare_component("editor_tc", path=str(ROOT / "editor"))
+work, review = st.tabs(["Calculadora y memoria", "Contraste Python"])
+with work:
+    st.caption(
+        "Guarde el JSON antes de cerrar. Para imprimir si el navegador bloquea la impresión integrada, abra el JSON en la calculadora HTML."
+    )
+    enviado = editor(key="tc", default=None)
+with review:
+    st.caption(
+        "La revisión usa una copia. Los cambios posteriores requieren un nuevo envío desde la calculadora."
+    )
+    enviado = (
+        enviado if enviado and st.checkbox("Usar el último envío", value=True) else None
+    )
+    if enviado:
+        st.success(
+            "Proyecto recibido desde la calculadora. Tiene prioridad sobre el ejemplo y el archivo."
+        )
+    st.header("Proyecto")
+    archivo = st.file_uploader(
+        "Abrir JSON del calculador", type="json", disabled=bool(enviado)
+    )
+    casos = [
+        "CTDI₁₀₀ · NCRP 147",
+        "DLP · NCRP 147",
+        "Mapa manual · simulación",
+        "DLP · OIEA, punto B",
+    ]
+    caso = st.selectbox("Ejemplo", casos, disabled=bool(enviado) or archivo is not None)
+    factor = st.slider("Carga respecto al registro (%)", 10, 300, 100, 5)
+    st.caption(
+        "100 % reproduce el registro. El factor modifica la carga de todas las filas durante esta consulta."
+    )
+    st.download_button(
+        "Obtener calculadora HTML",
+        (ROOT / "Blindaje-TC-v1.0-RC9.html").read_bytes(),
+        "Blindaje-TC-v1.0-RC9.html",
+        "text/html",
+    )
+    try:
+        p = enviado or (
+            json.loads(archivo.getvalue())
+            if archivo
+            else json.loads(
+                (ROOT / ("caso" + str(casos.index(caso)) + ".json")).read_text(
+                    encoding="utf8"
+                )
+            )
+        )
+        if enviado:
+            p = enviado
+        filas = evaluar(p, factor / 100)
+    except (
+        ValueError,
+        KeyError,
+        IndexError,
+        TypeError,
+        ArithmeticError,
+        AttributeError,
+    ) as exc:
+        st.error(
+            "Proyecto inválido o incompleto. Revise los campos y las unidades en el HTML."
+        )
+        st.stop()
+    metodo = ["CTDI₁₀₀", "DLP", "Mapa manual"][p["active"]]
+    st.subheader(f"{metodo} · {p['kv']} kVp")
+    if not enviado and not archivo and "OIEA" in caso:
+        st.info(
+            "El ejercicio del OIEA contrasta solo el kerma en B. Se incluye 1,4 en el DLP de entrada. P y la curva de 120 kVp se usan para ilustrar el resto."
+        )
+    if enviado and factor == 100:
+        from math import isclose
+
+        def matches(row, ref):
+            for field, idx in [
+                ("K", 1),
+                ("B", 2),
+                ("Pb", 3),
+                ("concreto", 4),
+                ("residual", 6),
+            ]:
+                if row[field] is None:
+                    if ref[idx] <= (3 if idx == 3 else 300):
+                        return False
+                elif not isclose(
+                    row[field],
+                    ref[idx],
+                    rel_tol=1e-11,
+                    abs_tol=1e-9 if idx in (3, 4) else 1e-14,
+                ):
+                    return False
+            return row["supera"] == (ref[7] > 1)
+
+        ref = enviado["reference"]
+        if len(filas) == len(ref) and all(matches(a, b) for a, b in zip(filas, ref)):
+            st.success(
+                f"Coincidencia numérica en {len(filas)} punto(s) entre HTML y Python."
+            )
+        else:
+            st.error(
+                "Discrepancia entre motores. Revise el proyecto antes de usar los resultados."
+            )
+    if factor != 100:
+        st.warning(
+            "Escenario modificado. Vuelva a 100 % para contrastar el registro original."
+        )
+    a, b, c = st.columns(3)
+    a.metric("Puntos", len(filas))
+    b.metric("Superan P", sum(f["supera"] for f in filas))
+    c.metric("Carga relativa", f"{factor} %")
+
+    def mostrar(n):
+        return "Fuera de curva" if n is None else f"{n:.7g}"
+
+    tabla = [
+        {
+            "Punto": f["punto"],
+            "d (m)": f["d"],
+            "T": f["T"],
+            "P": f["P"],
+            "K": f["K"],
+            "B": mostrar(f["B"]),
+            "Pb (mm)": mostrar(f["Pb"]),
+            "Concreto (mm)": mostrar(f["concreto"]),
+            "Existente": f"{f['mm']} mm · {f['existente']}",
+            "K ponderado": f["residual"],
+            "Evaluación": "Supera P" if f["supera"] else "Dentro de P",
+        }
+        for f in filas
+    ]
+    for registro, fila in zip(tabla, filas):
+        m = fila["mortero"]
+        registro["Mortero (mm)"] = m if isinstance(m,str) else mostrar(m)
+        valor = fila["ladrillo"]
+        registro["Ladrillo (mm)"] = valor if isinstance(valor, str) else mostrar(valor)
+    st.caption("Ladrillo usa la curva declarada en el proyecto. El contraste automático de espesores se limita al plomo y al concreto.")
+    st.dataframe(tabla, hide_index=True, width="stretch")
+    st.caption(
+        "P, K sin blindaje y K ponderado tras la barrera en mGy/sem. Cada material representa una alternativa homogénea."
+    )
+    st.download_button(
+        "Exportar resultados JSON",
+        json.dumps(
+            {"metodo": metodo, "kVp": p["kv"], "porcentaje": factor, "puntos": filas},
+            ensure_ascii=False,
+            indent=2,
+        ).encode(),
+        "resultados-TC.json",
+        "application/json",
+    )
+    with st.expander("Alcance del contraste"):
+        st.write(
+            "Se recalcula la ruta activa del proyecto. La transmisión se evalúa con Archer y se busca el espesor por bisección en 0–3 mm de Pb o 0–300 mm de concreto. Las lecturas de mapa corresponden al punto. No se aplica otra corrección de distancia."
+        )
+        st.write(
+            "La geometría vinculada se coteja con el plano. Los anexos de demanda, incertidumbre, materiales adicionales y la memoria se gestionan en el HTML. No se certifica cumplimiento normativo."
+        )
