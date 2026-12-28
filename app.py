@@ -187,3 +187,13 @@ with review:
         st.table([{"Punto": x["punto"], "Escenario": x["escenario"], "K (mGy/sem)": mostrar(x["K"]), "Δ K (%)": round(x["delta_porcentaje"], 2), "B": mostrar(x["B"]), "Pb (mm)": mostrar(x["Pb_mm"]), "Concreto (mm)": mostrar(x["concreto_mm"])} for x in datos])
         st.download_button("Descargar sensibilidad DLP", json.dumps({"kVp":p["kv"],"carga_porcentaje":factor,"resultados":datos},ensure_ascii=False,indent=2).encode(), "sensibilidad-DLP.json","application/json")
         st.markdown("[OIEA · Diagnostic Radiology Physics, capítulo 24](https://www.proteccionradiologica.cl/wp-content/uploads/2016/08/5-Pub1564-Libro-handbook-Fisica-para-imagenes-radiologicas.pdf#page=683)")
+
+        with st.expander("Dispersión angular · frontal, posterior y gantry"):
+            from angular_tc import sectores
+            st.write("Ángulo desde el plano de exploración. El frente es negativo y la parte posterior positiva. Se simulan tres orientaciones para cada punto, sin asignarlas al plano.")
+            st.warning("Comparación exploratoria. No reduzca el blindaje por la sombra del gantry sin verificar cobertura y datos del equipo. En −20° y +40° use el sector adyacente de mayor dispersión. No se altera la memoria nominal.")
+            st.caption("Factores a 1 m en µGy por mGy·cm, cabeza / cuerpo. Frontal de −90° a −20° · 0,14 / 0,36. Gantry entre −20° y +40° · 0,014 / 0,04. Posterior de +40° a +90° · 0,14 / 0,30. Se mantienen las curvas de transmisión NCRP.")
+            ang = sectores(p, factor / 100)
+            st.table([{"Punto":x["punto"],"Sector supuesto":x["sector"],"K (mGy/sem)":mostrar(x["K"]),"B":mostrar(x["B"]),"Pb (mm)":mostrar(x["Pb"]),"Concreto (mm)":mostrar(x["concreto"])} for x in ang])
+            st.download_button("Descargar escenarios angulares",json.dumps({"kVp":p["kv"],"porcentaje":factor,"escenarios":ang},ensure_ascii=False,indent=2).encode(),"escenarios-TC.json","application/json")
+            st.markdown("[Factores de dispersión · AAPM, diapositiva 21](https://amos3.aapm.org/abstracts/pdf/155-55110-1531640-161130-419053356.pdf#page=21)")
