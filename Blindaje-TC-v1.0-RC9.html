@@ -55,7 +55,9 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 <section id=plan>
 <small>GEOMETRÍA · METROS</small><h2>Plano de la sala</h2>
 <p>Elige una barrera y pulsa «Vincular». Los puntos manuales siguen independientes. Pulsa dentro de la sala para situar el isocentro. Origen en la esquina superior izquierda, altura desde el piso.</p>
-<div id=geom></div>
+<div id=geom></div><div id=turnPanel hidden><h3>Orientación del tomógrafo · DLP</h3><label>Frente hacia A a 0°, B a 90°, C a 180° y D a 270°<input id=rotTC type=range style="width:100%" min=0 max=359 value=0></label> <b id=bearing></b>
+<p>La flecha señala el frente. Naranja · frontal. Azul · posterior. Verde · gantry. La tabla mide el ángulo desde el plano de exploración. Vincule los puntos para calcular espesores.</p>
+<div id=turnTable style="overflow:auto"></div><small>Simulación en planta, limitada a los puntos vinculados de paredes, puerta y ventana. Se excluyen puntos manuales, techo y piso. En −20° y +40° se toma el sector externo. No reduzca el blindaje basándose en la sombra del gantry sin verificación específica. La memoria y el cálculo nominal no cambian. <a href="https://amos3.aapm.org/abstracts/pdf/155-55110-1531640-161130-419053356.pdf#page=21" target="_blank" rel="noopener">Factores de dispersión · diapositiva 21</a></small></div>
 <svg id=room viewBox="0 0 600 404" style="width:100%;background:#f2f7f9;border-radius:14px;cursor:crosshair" aria-label="Planta y corte vertical de la sala"></svg>
 <div id=choices></div>
 <p id=measure></p>
@@ -460,7 +462,7 @@ function snapshot(){rememberDemand()
 
  let a=sets.slice(),b=points.slice()
  a[active]=[...protocolos.children];b[+mapMode]=[...puntos.children]
- return {format:'TC09',libraryTC,mortarData:vals(mortar),brickData:vals(brick),ecuador:{data:vals(ecData),points:b.map(group=>group&&group.map(r=>vals(ecPoint(r))))},design:[designOn.checked,...vals(specs)],scenarios:scenarios.map(r=>[...r]),active,selected,kv:kv.value,geom:vals(geom),meta:vals(metaFields),series:a.map(arr=>arr&&arr.map(vals)),sites:b.map(arr=>arr&&arr.map(r=>[r.dataset.wall??null,vals(r)]))}
+ return {format:'TC09',rotation:+rotTC.value,libraryTC,mortarData:vals(mortar),brickData:vals(brick),ecuador:{data:vals(ecData),points:b.map(group=>group&&group.map(r=>vals(ecPoint(r))))},design:[designOn.checked,...vals(specs)],scenarios:scenarios.map(r=>[...r]),active,selected,kv:kv.value,geom:vals(geom),meta:vals(metaFields),series:a.map(arr=>arr&&arr.map(vals)),sites:b.map(arr=>arr&&arr.map(r=>[r.dataset.wall??null,vals(r)]))}
 }
 function saveProject(){
  let json=JSON.stringify(snapshot())
@@ -521,7 +523,7 @@ function restore(p){
  fill(ecData.cloneNode(true),ec.data)
  newPts.forEach((group,j)=>{if(group){check(ec.points[j].length===group.length);group.forEach((r,i)=>fill(ecPoint(r),ec.points[j][i]))}})
  }
- libraryTC=restored;recordStatus.textContent="";recordFields.querySelectorAll("input").forEach(e=>e.value="");fill(brick,brickVals);fill(mortar,mortarVals);fill(ecData,ec?ec.data:ecNames.map(()=>''));designOn.checked=config[0];fill(specs,config.slice(1));scenarios=projected;recallDemand(p.active);sets=newSets;points=newPts;selected=p.selected;kv.value=p.kv;fill(geom,p.geom);fill(metaFields,p.meta)
+ check(p.rotation===undefined||Number.isInteger(p.rotation)&&p.rotation>=0&&p.rotation<360);rotTC.value=p.rotation??0;libraryTC=restored;recordStatus.textContent="";recordFields.querySelectorAll("input").forEach(e=>e.value="");fill(brick,brickVals);fill(mortar,mortarVals);fill(ecData,ec?ec.data:ecNames.map(()=>''));designOn.checked=config[0];fill(specs,config.slice(1));scenarios=projected;recallDemand(p.active);sets=newSets;points=newPts;selected=p.selected;kv.value=p.kv;fill(geom,p.geom);fill(metaFields,p.meta)
  active=p.active;route.selectedIndex=active;ct=active===0;mapMode=active===2
  protocolos.replaceChildren(...sets[active]);puntos.replaceChildren(...points[+mapMode])
  guide.hidden=!ct;dlp.hidden=ct;normal.hidden=mapMode;mapguide.hidden=!mapMode
@@ -643,6 +645,47 @@ function ecReport(rows){syncEC();let bricks=ladrillo(rows);ladrillo(rows,mortar,
  memory.append(box)
 }
 
+function sectorInfo(dx,dy,deg){
+ const theta=deg*Math.PI/180
+ const proj=(dx*Math.sin(theta)-dy*Math.cos(theta))/Math.hypot(dx,dy)
+ const angle=-Math.asin(Math.max(-1,Math.min(1,proj)))*180/Math.PI
+ return [angle,angle<=-20+1e-9?0:angle>=40-1e-9?1:2]
+}
+function orient(rows,C){
+ turnPanel.hidden=active!==1
+ turnTable.replaceChildren()
+ if(active!==1||!readyPlan)return
+ const deg=+rotTC.value
+ bearing.textContent=deg+'°'
+ let [w,h,H,x,y,z,r,u,v]=fields.map(f=>f.valueAsNumber)
+ const dirs=[[0,-y-r],[w-x+r,0],[0,h-y+r],[-x-r,0],[u-x,h-y+r],[w-x+r,v-y]]
+ const colors=['#c45c1b','#2369b4','#08776c']
+ const {a,b,k}=transformPlan
+ const X=a+x*k,Y=b+y*k
+ let g=document.createElementNS('http://www.w3.org/2000/svg','g')
+ g.setAttribute('pointer-events','none')
+ let pt=t=>[X+720*Math.sin((t+deg)*Math.PI/180),Y-720*Math.cos((t+deg)*Math.PI/180)].join(' ')
+ let shapes=[[-70,70,0],[70,130,2],[130,230,1],[230,290,2]].map(([l,h,i])=>'<path d="M '+X+' '+Y+' L '+pt(l)+' A720 720 0 0 1 '+pt(h)+' Z" fill="'+colors[i]+'" opacity=".17"/>').join('')
+ g.innerHTML='<defs><clipPath id="sectorClip"><rect x="'+a+'" y="'+b+'" width="'+w*k+'" height="'+h*k+'"/></clipPath></defs><g clip-path="url(#sectorClip)">'+shapes+'<path transform="translate('+X+' '+Y+') rotate('+deg+')" d="M0 -30 L8 -14 H2 V-6 H-2 V-14 H-8Z" fill="#703500"/></g>'
+ room.append(g)
+ if(!rows.length){turnTable.textContent='Complete la carga y las barreras.';return}
+ let totals=[0,0]
+ for(let row of protocolos.children){let [,ref,n,d]=vals(row);totals[+(ref==='Cabeza')]+=n*d}
+ let table=document.createElement('table')
+ function line(values){let tr=table.insertRow();for(let value of values){let cell=tr.insertCell();cell.style.cssText='padding:6px;border-bottom:1px solid #ccdadd';cell.textContent=value}}
+ line(['Punto','Ángulo','Sector','K (mGy/sem)','Pb (mm)','Concreto (mm)'])
+ dirs.forEach(([dx,dy],i)=>{
+ let [alpha,j]=sectorInfo(dx,dy,deg),row=linked(i)
+ let data=[namesPlan[i],(Math.abs(alpha)<1e-8?0:alpha).toFixed(2)+'°',['Frontal','Posterior','Gantry'][j]]
+ if(row){
+ let [,d,t,p]=vals(row),K=(totals[0]*[.36,.30,.04][j]+totals[1]*[.14,.14,.014][j])/1000/d**2
+ let B=Math.min(1,p/(K*t))
+ data.push(K.toPrecision(5),...C.map((curve,l)=>{let mm=thickness(B,curve);return mm>[3,300][l]?'Fuera de curva':mm.toPrecision(5)}))
+ }else data.push('Sin vincular','—','—')
+ line(data);table.rows[i+1].cells[2].style.color=colors[j]
+ })
+ turnTable.append(table)
+}
 function calc(){displayTC();
 let geoOK=drawPlan()
 warn.hidden=kv.value==="120"
@@ -694,7 +737,7 @@ if(valid&&!mapMode&&linked()){
  summaryBox.textContent=n+' · '+d.toPrecision(5)+' mGy/sem · '+(pb>3?'Pb fuera de curva':pb.toFixed(4)+' mm Pb')+' / '+(con>300?'Concreto fuera de curva':con.toFixed(2)+' mm concreto')
 }
 compareRows(valid?results:[],K,C);memory.textContent='Cálculo incompleto. Revise los parámetros antes de emitir la memoria.';if(valid)report(results,K,C);forecast(valid?results:[],C);pdf.disabled=!valid;evaluateDesign(valid?results:[],C);out.textContent=''
-ecReport(valid?results:[]);updateStats(valid?results:[])
+ecReport(valid?results:[]);updateStats(valid?results:[]);orient(valid?results:[],C)
 if(projectOn.checked&&!scenarioView.childElementCount)pdf.disabled=true
 if(pdf.disabled&&valid)memory.textContent='Corrija o desactive el anexo incompleto antes de generar la memoria.'
 if(!valid){out.textContent=(ct?'Si ingresa DLP por serie, use valores positivos. ':'')+(mapMode?'Revise lecturas positivas en cada punto y coincidencia de kVp. ':'')+'Complete al menos un protocolo y una barrera. Use nombres y valores positivos, exámenes enteros y T ≤ 1. Espesor existente de 0 a 3 mm de Pb o de 0 a 300 mm de concreto.';return}
@@ -711,7 +754,7 @@ function load(){
 }
 let active=0
 document.oninput=e=>{
- if(!ecList.contains(e.target))ecList.querySelectorAll('input').forEach(c=>c.checked=false)
+ if(e.target!==rotTC&&!ecList.contains(e.target))ecList.querySelectorAll('input').forEach(c=>c.checked=false)
  if(e.target===route){rememberDemand();recallDemand(route.selectedIndex);
  sets[active]=[...protocolos.children];points[+mapMode]=[...puntos.children]
  active=route.selectedIndex;ct=active===0;mapMode=active===2
