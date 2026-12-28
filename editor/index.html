@@ -57,7 +57,7 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 <p>Elige una barrera y pulsa «Vincular». Los puntos manuales siguen independientes. Pulsa dentro de la sala para situar el isocentro. Origen en la esquina superior izquierda, altura desde el piso.</p>
 <div id=geom></div><div id=turnPanel hidden><h3>Orientación del tomógrafo · DLP</h3><label>Frente hacia A a 0°, B a 90°, C a 180° y D a 270°<input id=rotTC type=range style="width:100%" min=0 max=359 value=0></label> <b id=bearing></b>
 <p>La flecha señala el frente. Naranja · frontal. Azul · posterior. Verde · gantry. La tabla mide el ángulo desde el plano de exploración. Vincule los puntos para calcular espesores.</p>
-<div><button type="button" onclick="refAngleTC.value=rotTC.value;calc()">Fijar giro como referencia</button> <button type="button" onclick="refAngleTC.value=-1;calc()">Quitar comparación</button><input type=hidden id=refAngleTC value="-1"><p id=compareTextTC></p></div><div id=turnTable style="overflow:auto"></div><small>Simulación en planta, limitada a los puntos vinculados de paredes, puerta y ventana. Se excluyen puntos manuales, techo y piso. En −20° y +40° se toma el sector externo. No reduzca el blindaje basándose en la sombra del gantry sin verificación específica. La memoria y el cálculo nominal no cambian. <a href="https://amos3.aapm.org/abstracts/pdf/155-55110-1531640-161130-419053356.pdf#page=21" target="_blank" rel="noopener">Factores de dispersión · diapositiva 21</a></small></div>
+<div><button type="button" onclick="refAngleTC.value=rotTC.value;calc()">Fijar giro como referencia</button> <button type="button" onclick="refAngleTC.value=-1;calc()">Quitar comparación</button><input type=hidden id=refAngleTC value="-1"><p id=compareTextTC></p></div><div id=deltaTC style="overflow:auto"></div><div id=turnTable style="overflow:auto"></div><small>Simulación en planta, limitada a los puntos vinculados de paredes, puerta y ventana. Se excluyen puntos manuales, techo y piso. En −20° y +40° se toma el sector externo. No reduzca el blindaje basándose en la sombra del gantry sin verificación específica. La memoria y el cálculo nominal no cambian. <a href="https://amos3.aapm.org/abstracts/pdf/155-55110-1531640-161130-419053356.pdf#page=21" target="_blank" rel="noopener">Factores de dispersión · diapositiva 21</a></small></div>
 <svg id=room viewBox="0 0 600 404" style="width:100%;background:#f2f7f9;border-radius:14px;cursor:crosshair" aria-label="Planta y corte vertical de la sala"></svg>
 <div id=choices></div>
 <p id=measure></p>
@@ -653,7 +653,7 @@ function sectorInfo(dx,dy,deg){
 }
 function orient(rows,C){
  turnPanel.hidden=active!==1
- turnTable.replaceChildren();compareTextTC.textContent=+refAngleTC.value<0?'Fije un giro y mueva el control para comparar.':`Actual ${rotTC.value}° frente a referencia ${refAngleTC.value}°. Ambos se recalculan con la misma geometría y carga.`
+ deltaTC.replaceChildren();turnTable.replaceChildren();compareTextTC.textContent=+refAngleTC.value<0?'Fije un giro y mueva el control para comparar.':`Actual ${rotTC.value}° frente a referencia ${refAngleTC.value}°. Ambos se recalculan con la misma geometría y carga.`
  if(active!==1||!readyPlan)return
  const deg=+rotTC.value
  bearing.textContent=deg+'°'
@@ -672,8 +672,20 @@ function orient(rows,C){
  let totals=[0,0]
  for(let row of protocolos.children){let [,ref,n,d]=vals(row);totals[+(ref==='Cabeza')]+=n*d}
  let table=document.createElement('table')
- function line(values){let tr=table.insertRow();for(let value of values){let cell=tr.insertCell();cell.style.cssText='padding:6px;border-bottom:1px solid #ccdadd';cell.textContent=value}}
+ const differences=document.createElement('table')
+ function line(values,target=table){let tr=target.insertRow();for(let value of values){let cell=tr.insertCell();cell.style.cssText='padding:6px;border-bottom:1px solid #ccdadd';cell.textContent=value}}
  const base=+refAngleTC.value
+ if(base>=0){
+ let note=document.createElement('p')
+ note.textContent='Diferencias exploratorias · actual menos referencia. El signo + indica aumento y el signo − indica disminución. Se resta antes de redondear. Sin dato si falta el vínculo o el espesor queda fuera de curva.'
+ deltaTC.append(note,differences)
+ line(['Punto','ΔK (mGy/sem)','ΔPb (mm)','ΔConcreto (mm)'],differences)
+ }
+ function delta(x,y){
+ if(!Number.isFinite(x)||!Number.isFinite(y))return 'Sin dato'
+ const diff=x-y
+ return diff===0?'0':(diff>0?'+':'−')+Math.abs(diff).toPrecision(4)
+ }
  const labels=['Frontal','Posterior','Gantry']
  line(['Punto','Ángulo','Sector','K (mGy/sem)','Pb (mm)','Concreto (mm)',...(base>=0?['Sector a '+base+'°','K ref. (mGy/sem)','Pb ref. (mm)','Concreto ref. (mm)']:[])])
  dirs.forEach(([dx,dy],i)=>{
@@ -682,10 +694,16 @@ function orient(rows,C){
  function result(j){if(row){
  let [,d,t,p]=vals(row),K=(totals[0]*[.36,.30,.04][j]+totals[1]*[.14,.14,.014][j])/1000/d**2
  let B=Math.min(1,p/(K*t))
- return [K.toPrecision(5),...C.map((curve,l)=>{let mm=thickness(B,curve);return mm>[3,300][l]?'Fuera de curva':mm.toPrecision(5)})]
+ return [K,...C.map((curve,l)=>{let mm=thickness(B,curve);return mm>[3,300][l]?'Fuera de curva':mm})]
  }return ['Sin vincular','—','—']}
- data.push(...result(j))
- if(base>=0){let [,prev]=sectorInfo(dx,dy,base);data.push(labels[prev],...result(prev))}
+ const format=v=>typeof v==='number'?v.toPrecision(5):v
+ const current=result(j)
+ data.push(...current.map(format))
+ if(base>=0){
+ let [,prev]=sectorInfo(dx,dy,base),reference=result(prev)
+ data.push(labels[prev],...reference.map(format))
+ line([namesPlan[i],...current.map((v,l)=>delta(v,reference[l]))],differences)
+ }
  
  line(data);table.rows[i+1].cells[2].style.color=colors[j]
  })
