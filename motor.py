@@ -79,21 +79,26 @@ def mapa(fila, lectura, kv):
 
 
 def distancia(geo, pared):
-    w, h, alto, x, y, z, r, u, v = [positivo(n, True) for n in geo]
+    verificar(len(geo) == 20, "Abra el plano anterior en la calculadora y complete las medidas de cada planta.")
+    w, h, alto, x, y, z, r, u, v, bajo, sup, inf, arriba, abajo, *esp = [
+        positivo(n, True) for n in geo
+    ]
+    verificar(sup > 0 and inf > 0 and bajo > abajo, "Revise losas y altura libre inferior.")
+    a, b, c, d, puerta, ventana = [r + e for e in esp]
     verificar(
         0 < x < w and 0 < y < h and 0 < z < alto and 0 < u < w and 0 < v < h,
         "Revise las posiciones del plano.",
     )
     verificar(pared in list("01234567"), "Barrera desconocida.")
     return [
-        y + r,
-        w - x + r,
-        h - y + r,
-        x + r,
-        hypot(u - x, h + r - y),
-        hypot(w + r - x, v - y),
-        alto - z + r,
-        z + r,
+        y + a,
+        w - x + b,
+        h - y + c,
+        x + d,
+        hypot(u - x, h + puerta - y),
+        hypot(w + ventana - x, v - y),
+        alto + sup - z + arriba,
+        z + inf + bajo - abajo,
     ][int(pared)]
 
 
