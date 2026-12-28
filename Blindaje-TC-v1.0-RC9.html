@@ -72,8 +72,8 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 </section>
 <section id=barriers><h2>02　Puntos protegidos</h2>
 <label>Curva común (kVp)<select id=kv><option>120</option><option>140</option></select></label>
-<aside id=warn hidden>Los ejemplos son de 120 kVp. Actualice los datos de carga para 140 kVp. El cambio de curva no convierte los índices de salida.</aside><p>Distancia desde el isocentro hasta el punto ocupado. T es la fracción de ocupación y P el objetivo semanal de kerma en aire. Defina P según el proyecto. Introduzca 0 mm si no hay barrera.</p>
-<div id=puntos></div><button onclick="add(false)">+ Barrera</button></section>
+<aside id=warn hidden>Los ejemplos son de 120 kVp. Actualice los datos de carga para 140 kVp. El cambio de curva no convierte los índices de salida.</aside><p>Distancia desde el isocentro hasta el punto ocupado. T es la fracción de ocupación y P el objetivo semanal de kerma en aire. TC convencional · barreras secundarias, U = 1. B = mín(1, P / (T × Ksec)). NCRP 147 §4.1.1 · Seleccione la zona para aplicar su objetivo o edite P directamente. Use kerma en aire en mGy/sem, sin introducir dosis efectiva en mSv. Confirme la clasificación local. Introduzca 0 mm si no hay barrera.</p>
+<div id=puntos></div><button onclick="add(false,&quot;&quot;,&quot;&quot;,&quot;&quot;,.02)">+ Barrera</button></section>
 <section aria-live=polite id=out></section><section id=design><small>ESTUDIO DE ALTERNATIVAS</small><h2>Incertidumbre y espesores disponibles</h2>
 <label style="display:flex"><input style="width:auto" type=checkbox id=designOn>Evaluar la carga registrada e incluir el anexo en el PDF</label>
 <div hidden id=designPanel>
@@ -118,7 +118,7 @@ Mapa manual (§ 5.6.2) · K en el punto = Σ lectura (µGy/rotación) × rotacio
 <p>Ninguna de estas referencias se ha utilizado para precargar una curva de ladrillo.</p></details><div id=brickResult></div></section>
 <section id=ecuador><small>ECUADOR · REVISIÓN DOCUMENTAL</small><h2>Preparación del expediente de TC</h2>
 <p>Guía parcial según el <a href="https://esacc.corteconstitucional.gob.ec/storage/api/v1/10_DWL_FL/eyJjYXJwZXRhIjoicm8iLCJ1dWlkIjoiNDZkNzE1NGMtN2QxZS00NjQyLTg5NjgtYTgxNTQ1NjI0YjNiLnBkZiJ9#page=53" target="_blank" rel="noopener">Suplemento del Registro Oficial 11 del 25 de febrero de 2022</a>. Confirme vigencia y requisitos con la autoridad. Marque al finalizar. Los cambios en los datos reinician la revisión. Las marcas pertenecen a la sesión y al PDF, no al JSON.</p>
-<details open><summary>Datos generales y técnicos</summary><div id=ecData></div></details><h3>Puntos del plano</h3><p>Use códigos únicos en sentido horario. U se registra para documentación y no modifica la carga. Complete los nombres de las áreas en Barreras. Los datos del expediente se guardan en el JSON local. Proteja los datos personales.</p><div id=ecRows></div><div id=ecList></div><p id=ecStatus></p></section>
+<details open><summary>Datos generales y técnicos</summary><div id=ecData></div></details><h3>Puntos del plano</h3><p>Use códigos únicos en sentido horario. U = 1 para radiación secundaria. Cambiar ZC o ZNC restablece P al valor NCRP correspondiente. Complete los nombres de las áreas en Barreras. Los datos del expediente se guardan en el JSON local. Proteja los datos personales.</p><div id=ecRows></div><div id=ecList></div><p id=ecStatus></p></section>
 <section id=documento><h2>04　Memoria técnica</h2><div id=metaFields></div><p>Complete la identificación y revise la vista previa. Guarde el proyecto JSON para continuar en otra sesión.</p></section>
 <button onclick="memory.classList.toggle('show');memory.scrollIntoView()">Ver u ocultar memoria</button>
 <button id=pdf onclick="print()">Imprimir / Guardar PDF</button> <button onclick="if(confirm('¿Descartar los cambios y restaurar el ejemplo?'))location.reload()">Restaurar ejemplo</button>
@@ -154,6 +154,21 @@ function add(scan,name='',n='',v='',p='',head=false,pitch='',mas='',norm='',deta
 let row=document.createElement('article')
 let field=(s,x)=>'<label>'+s+'<input type=number step=any value="'+x+'"></label>'
 row.innerHTML='<label>Nombre<input maxlength=35 value="'+name+'"></label>'+(scan?'<label>Referencia<select><option>Cuerpo</option><option '+(head?'selected':'')+'>Cabeza</option></select></label>'+field(ct?'Series/sem':'Exámenes/sem',n)+(ct?field('Longitud (cm)',v)+field('Pitch',pitch)+field('mAs/rotación',mas)+field('nCTDI₁₀₀ (mGy/mAs)',norm)+field('DLP opcional (mGy·cm/serie)',''):field('DLP (mGy·cm)',v)):field('Distancia (m)',n)+field('T (0 < T ≤ 1)',v)+field('P (mGy/sem)',p)+'<br><label>Material existente<select><option>Plomo</option><option>Concreto</option></select></label>'+field('Espesor (mm)',0))+' <button onclick="this.parentNode.remove();calc()">Quitar</button><div></div>'
+if(!scan){
+ const box=document.createElement('span')
+ box.innerHTML='<button type="button">Controlada · 0,10</button> <button type="button">No controlada · 0,02</button> <small class="zoneDesc"></small>'
+ row.insertBefore(box,row.lastChild)
+ const area=ecPoint(row).querySelector('select'),goal=row.querySelectorAll('input')[3]
+ function applyZone(z){
+ area.value=z
+ if(z==='Pendiente'){calc();return}
+ goal.value=z==='ZC'?'0.1':'0.02'
+ goal.dispatchEvent(new Event('input',{bubbles:true}))
+ }
+ box.children[0].onclick=()=>applyZone('ZC')
+ box.children[1].onclick=()=>applyZone('ZNC')
+ area.oninput=()=>applyZone(area.value)
+}
 if(mapMode&&scan){
 row.id='serie'+(++seq)
 row.innerHTML='<label>Mapa / protocolo<input value="'+name+'"></label>'+field('Rotaciones/sem',n)+field('mAs ref./rot.',v)+field('mAs clín./rot.',p)+'<label>kVp del mapa<select><option>120</option><option>140</option></select></label><button onclick="this.parentNode.remove();calc()">Quitar</button><div></div>'
@@ -252,7 +267,7 @@ function report(rows,K,C){
  html+='<h2>1. Carga de trabajo semanal</h2>'
  if(mapMode)html+=table(['Mapa','Rotaciones/sem','mAs ref.','mAs clínicos','kVp'],series)+'<p>Lecturas en µGy por rotación. Se presupone igual colimación, filtro, fantoma y geometría. Verificar la proporcionalidad con los mAs. No se aplica una segunda corrección por distancia.</p>'
  else{
- html+=ct?'<p>CTDI₁₀₀ periférico normalizado en mGy/mAs. Se usan longitud en cm, pitch y mAs reales por rotación.</p>':'<p>DLP total por examen en mGy·cm, con todas las fases incluidas una sola vez.</p>'
+ html+=ct?'<p>Ksec por serie a 1 m ≈ κ × (L / pitch) × nCTDI₁₀₀ × mAs. κ = 9 × 10⁻⁵ cm⁻¹ para cabeza y 3 × 10⁻⁴ cm⁻¹ para cuerpo. CTDI₁₀₀ periférico normalizado en mGy/mAs. Se usan longitud en cm, pitch y mAs reales por rotación.</p>':'<p>DLP total por examen en mGy·cm, con todas las fases incluidas una sola vez.</p>'
  html+=table(['Protocolo','Sustitución a 1 m','mGy/sem'],series.map(([n,a,b,c,m,z,h])=>{
  let k=a==='Cabeza'?0.00009:ct?0.0003:0.00036
  return [n+' · '+a,b+' × '+k+' × '+(ct?'('+c+' / '+m+') × '+z+' × '+h:c),fmt(ct?b*k*c/m*z*h:b*k*c)]
@@ -261,15 +276,15 @@ function report(rows,K,C){
  html+='<h2>2. Modelo de transmisión</h2><p>B = mín(1, P / (T × K)). Para cada material, x = ln[(B<sup>−γ</sup> + β/α) / (1 + β/α)] / (αγ). Los espesores son alternativas de material homogéneo.</p>'+table(['Material','α (1/mm)','β (1/mm)','γ'],C.map((c,i)=>[i?'Concreto estándar':'Plomo',...c]))
  html+='<p>NCRP Report 147 (2004), sección 5.6, '+(mapMode?'apartado 5.6.2':ct?'ecuación 5.6':'ecuación 5.10')+' y figuras A.2 y A.3. El ajuste de Archer se evalúa sin redondear los pasos intermedios.</p>'
  const pts=[...puntos.children]
- html+='<h2 class="page">3. Puntos protegidos</h2>'
+ html+='<h2 class="page">3. Puntos protegidos</h2><p>TC · radiación secundaria, U = 1. Objetivos de kerma en aire según NCRP 147 §4.1.1 en mGy/sem · controlada 0,10 y no controlada 0,02. Se aplica T una sola vez.</p>'
  if(!mapMode&&linkedAny()){
  let [w,h,H,x,y,z,r,u,v]=fields.map(f=>f.value)
  html+='<p>Sala de '+w+' × '+h+' × '+H+' m. Isocentro (X, Y, Z) = ('+[x,y,z].join(', ')+') m. NCRP 147 §4.1.2. Retiro lateral desde la cara exterior = '+r+' m. Altura libre inferior = '+fields[9].value+' m. Losas con acabados (superior / inferior) = '+fields[10].value+' / '+fields[11].value+' m. Alturas de ocupación (arriba / abajo) = '+fields[12].value+' / '+fields[13].value+' m.</p>'+room.outerHTML.replace('id="room"','')+'<p>Planta y corte vertical. El punto verde indica el isocentro. La línea naranja indica la dirección seleccionada ('+namesPlan[selected]+'). Puerta en C, X = '+u+' m. Ventana en B, Y = '+v+' m. Los puntos manuales se registran aparte.</p>'
  }else html+='<p>Ubicaciones manuales sin vinculación al plano.</p>'
  const thick=(n,max)=>n>max?'Fuera de curva':fmt(n)
- html+=table(['Punto','d (m)','T','P (mGy/sem)','Pb (mm)','Concreto (mm)'],rows.map(([n,D,B,pb,con],j)=>{
+ html+=table(['Punto','Zona y objetivo','d (m)','T','P (mGy/sem)','Pb (mm)','Concreto (mm)'],rows.map(([n,D,B,pb,con],j)=>{
  let [,d,t,p]=val(pts[j])
- return [n,fmt(+d),t,p,thick(pb,3),thick(con,300)]
+ return [n,pts[j].querySelector('.zoneDesc').textContent,fmt(+d),t,p,thick(pb,3),thick(con,300)]
  }))
  html+='<h2 class="page">4. Cálculo por barrera</h2><p>El kerma semanal se expresa en mGy/sem. Cada espesor se obtiene con la transmisión requerida. Para el espesor existente se emplea la transmisión directa de Archer.</p>'
  rows.forEach(([n,D,B,pb,con,tr,res,ratio,i,x],j)=>{
@@ -543,7 +558,7 @@ function restore(p){
  let ec=p.ecuador
  if(ec){
  fill(ecData.cloneNode(true),ec.data)
- newPts.forEach((group,j)=>{if(group){check(ec.points[j].length===group.length);group.forEach((r,i)=>fill(ecPoint(r),ec.points[j][i]))}})
+ newPts.forEach((group,j)=>{if(group){check(ec.points[j].length===group.length);group.forEach((r,i)=>{fill(ecPoint(r),ec.points[j][i]);let uf=ecPoint(r).querySelectorAll('input')[1];if(uf.value&&+uf.value!==1){let reason=ecPoint(r).querySelectorAll('input')[2];reason.value='U anterior '+(uf.value||'sin dato')+' · revisar. '+reason.value;}uf.value='1'})}})
  }
  check(p.rotation===undefined||Number.isInteger(p.rotation)&&p.rotation>=0&&p.rotation<360);refAngleTC.value=Number.isInteger(p.referenceAngle)&&p.referenceAngle>=0&&p.referenceAngle<360?p.referenceAngle:-1;rotTC.value=p.rotation??0;libraryTC=restored;recordStatus.textContent="";recordFields.querySelectorAll("input").forEach(e=>e.value="");fill(brick,brickVals);fill(mortar,mortarVals);fill(ecData,ec?ec.data:ecNames.map(()=>''));designOn.checked=config[0];fill(specs,config.slice(1));scenarios=projected;recallDemand(p.active);sets=newSets;points=newPts;selected=p.selected;kv.value=p.kv;fill(geom,geometry);legacyTC.textContent=legacy?'Plano anterior. El retiro común antiguo ('+p.geom[6]+' m) incluía la barrera. Confirme la altura libre TC y complete los campos vacíos antes de recalcular puntos vinculados.':'';fill(metaFields,p.meta)
  active=p.active;route.selectedIndex=active;ct=active===0;mapMode=active===2
@@ -572,7 +587,7 @@ ecData.innerHTML=ecNames.map(n=>'<label>'+n+'<input style="width:210px" maxlengt
 function ecPoint(row){
  if(!row.formEC){
  let el=document.createElement('article')
- el.innerHTML='<b></b><br><label>Código del plano<input maxlength=12></label><label>Zona<select><option>Pendiente</option><option>ZC</option><option>ZNC</option></select></label><label>U documental<input type=number min=0 max=1 step=any></label><label>Sustento de U<input maxlength=200></label>'
+ el.innerHTML='<b></b><br><label>Código del plano<input maxlength=12></label><label>Zona<select><option>Pendiente</option><option>ZC</option><option>ZNC</option></select></label><label>U secundaria<input type=number value=1 readonly></label><label>Sustento de U<input maxlength=200></label>'
  row.formEC=el
  }
  row.formEC.firstChild.textContent=row.querySelector('input').value
@@ -650,7 +665,7 @@ function ecReport(rows){syncEC();let bricks=ladrillo(rows);ladrillo(rows,mortar,
  let [,d,t,,mat]=vals(puntos.children[i]),u=pts[i][2]
  return [code(i),r[0],'Secundaria',mat,(+d*1000).toFixed(2),t,u>0&&u<=1?u:'Revisar',pts[i][1]]
  }))
- addLine('p','ZC indica zona controlada y ZNC zona no controlada. U es documental y no modifica el modelo de radiación secundaria. La clasificación no determina P automáticamente.')
+ addLine('p','ZC indica zona controlada y ZNC zona no controlada. U es documental y no modifica el modelo de radiación secundaria. Revise el objetivo P de cada punto en la sección 3.')
  pts.forEach((v,i)=>addLine('p',code(i)+' · Sustento de U · '+(v[3]||'Pendiente')))
  addLine('h3','Resultados en milímetros')
  table(['Punto','Concreto','Plomo','Ladrillo','Existente','¿Dentro de P?'],rows.map((r,i)=>[code(i),r[4]>300?'Fuera de curva':r[4].toPrecision(6),r[3]>3?'Fuera de curva':r[3].toPrecision(6),bricks[i],String(r[9]),r[7]>1?'No':'Sí']))
@@ -755,10 +770,13 @@ if(ct){
 }
 if(ct && !(m.value>0 && z.value>0 && h.value>0))valid=false
 if(!(Number.isSafeInteger(+b.value)&&b.value>0&&c.value>0&&k>0&&isFinite(k)))valid=false
-else row.lastChild.textContent=(k/b.value).toPrecision(6)+' mGy por '+(ct?'serie':'examen')+' a 1 m · Aporte a 1 m · '+k.toPrecision(6)+' mGy/sem'
+else row.lastChild.textContent=(ct?'CTDI₁₀₀ = '+z.value+' × '+h.value+' = '+(+z.value*h.value).toPrecision(6)+' mGy · Ksec ≈ '+(a.selectedIndex?'0,00009':'0,0003')+' × ('+c.value+' / '+m.value+') × CTDI₁₀₀ = ':'')+(k/b.value).toPrecision(6)+' mGy por '+(ct?'serie':'examen')+' a 1 m · Aporte a 1 m · '+k.toPrecision(6)+' mGy/sem'
 K+=k
 }else{
-let D=K/a.value**2
+let zone=ecPoint(row).querySelector('select').value
+ const goalName=zone==='ZC'?'Controlada':zone==='ZNC'?'No controlada':'Zona pendiente'
+ row.querySelector('.zoneDesc').textContent=goalName+(zone==='Pendiente'?' · confirme P':+c.value===(zone==='ZC'?.1:.02)?' · P NCRP 147':' · P manual')
+ let D=K/a.value**2
 if(mapMode){
  D=0
  for(let label of row.querySelectorAll('.readings label')){
