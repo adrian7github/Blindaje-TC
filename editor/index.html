@@ -37,11 +37,68 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 @media(max-width:660px){body{margin-top:10px}#hero,section,#project{padding:15px}#hero svg{width:202px}#seriesStats{grid-template-columns:1fr 1fr}#seriesStats span{font-size:16px}nav a{padding:9px 10px}#project h2{width:100%}#project button{font-size:13px;padding:9px}#protocolos article,#puntos article{padding:7px}#protocolos label,#puntos label{width:44%;vertical-align:bottom}input,select{width:100px}#protocolos label input,#puntos label input{width:100%}#out strong{font-size:17px}#out,article{overflow-wrap:anywhere}#templates label{max-width:100%}#templates p{flex-basis:100%}#hero small{letter-spacing:1px}body>button{margin:3px 0}}
 }
 </style>
-<button style="width:100%;margin-bottom:10px" id=sendPy>Enviar cálculo actual a Python</button><p id=sent></p><header id=hero>
-<svg viewBox="0 0 300 300" aria-hidden="true" fill="none" stroke="#95fff0"><circle cx="150" cy="150" r="105" stroke-width="23"/><circle cx="150" cy="150" r="140" stroke-dasharray="2 6" stroke-width="8"/><circle cx="150" cy="150" r="58" stroke-width="2"/><path d="M150 0V300 M0 150H300"/></svg>
-<small>FÍSICA MÉDICA　 /　 1.0 RC9</small><h1>Blindaje en tomografía</h1>
-<div id=seriesStats><div>Método<span></span></div><div>Tensión<span></span></div><div>Puntos evaluados<span></span></div><div>Superan el objetivo<span></span></div></div></header>
-<nav><a href="#project">Proyecto</a><a href="#workload">Carga</a><a id=navPlan href="#plan">Plano</a><a href="#barriers">Barreras</a><a href="#out">Resultados</a><a href="#design">Espesores</a><a href="#demand">Demanda</a><a href="#materials">Biblioteca</a><a href="#mortar">Mortero</a><a href="#brick">Ladrillo</a><a href="#ecuador">Ecuador</a><a href="#documento">Memoria</a></nav>
+<style>
+ @media screen{
+ body{background:#fff;color:#30333f;max-width:1160px;margin:12px auto}
+ #hero{padding:4px 0;background:white;color:#252935;border-radius:0}
+ #hero h1{margin:0 0 6px;font-size:26px}
+ #hero p{margin:2px 0 14px;color:#586475}
+ #seriesStats{gap:8px;margin:10px 0}
+ #seriesStats div{color:#425066;border:1px solid #dbe1e8;border-radius:9px;padding:9px 14px;background:#f7f9fb}
+ #seriesStats span{color:#183b51;font-size:18px}
+ section{border:1px solid #e1e5eb;box-shadow:none}
+ #chooser{padding:0;border:none}
+ #chooser details,.groupTC{border:1px solid #dce1e8;border-radius:10px;padding:12px 16px;margin:8px 0}
+ summary{color:#30333f}
+ button{background:#fff;color:#28313d;border:1px solid #aaa;border-bottom:3px solid #898e95;border-radius:11px;box-shadow:0 4px 8px #0002;transition:transform .12s}
+ button:hover,article button:hover{background:#eef7f6;color:#084e50;transform:translateY(-1px)}
+ button:active{transform:translateY(2px)}
+ #pdf,#openLesson,#eqPrint{background:#12655f;color:white;border-color:#074a45}
+ input,select{border:1px solid #e0e4ea;background:#f1f4f8;color:#202b3c;border-radius:8px}
+ #chooser select{width:100%!important}
+ #chooser>label{display:grid;margin:14px 0}
+ #modes{display:flex;flex-wrap:wrap;gap:6px 20px;border:none;padding:0;margin-bottom:12px}
+ #modes label{display:flex;align-items:center;gap:6px;margin:4px 0}
+ #modes input{width:auto;accent-color:#076662}
+ #modes legend{font-size:14px;font-weight:600;padding:0}
+ #eqTC strong,#focusTC strong{display:block;font-size:21px;color:#065953;margin:12px 0}
+ #batchTC{overflow:auto} #batchTC table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+ #batchTC td,#batchTC th{border-bottom:1px solid #dde3eb;text-align:right;padding:9px}
+ #batchTC tr>:first-child{text-align:left}
+ #batchTC th{background:#edf2f6}
+ body.equivTC> :not(#chooser):not(#hero):not(#eqTC),body.equivTC #seriesStats,body.equivTC #chooser>label,body.equivTC #chooser details{display:none!important}
+ #focusTC select{width:260px}
+ #chooser [hidden],body [hidden]{display:none!important}
+ nav{top:0}
+ }
+ @media print{body.equivTC>#eqTC,body.singlePrint>#reviewTC{display:block!important;box-shadow:none;border:none}
+ body.equivTC>#memory,body.singlePrint>#memory,#eqTC button,#focusTC button,#focusTC label,#focusTC a{display:none!important}
+ #eqTC label{display:none}}
+ </style>
+ <header id=hero><h1>CALC-TC</h1>
+ <p>Elija la ruta según los datos disponibles del tomógrafo.</p></header>
+ <div id=chooser>
+ <details><summary>Guía para elegir la ruta</summary>
+ <p><b>A · CTDI₁₀₀</b> para series helicoidales con índice periférico normalizado, longitud, pitch y mAs reales por rotación.</p>
+ <p><b>B · DLP</b> si conoce el producto dosis-longitud total por examen. Incluya las fases una sola vez.</p>
+ <p><b>C · Mapa del fabricante</b> si conoce el kerma por rotación en cada punto. La lectura ya corresponde a esa ubicación.</p>
+ <p>Las rutas A y B comparten las barreras. La ruta C conserva sus propios puntos. Los datos iniciales son ejemplos académicos.</p></details>
+ <details id=identityTC><summary>Identificación de la memoria (opcional)</summary><div id=metaFields></div></details>
+ <label>Modelo de cálculo<select id=route><option>A · CTDI₁₀₀ periférico</option><option>B · DLP por examen</option><option>C · Mapa del fabricante</option></select></label>
+ <fieldset id=modes><legend>Modalidad de cálculo</legend>
+ <label><input type=radio name=modeTC value=single checked>Barrera individual</label>
+ <label><input type=radio name=modeTC value=batch>Varias barreras (lote)</label>
+ <label><input type=radio name=modeTC value=eq>Equivalencia de materiales</label></fieldset></div>
+ <section id=eqTC hidden><h2>Equivalencia de materiales · TC</h2>
+ <p>Calcule qué espesor del otro material produce la misma transmisión de radiación secundaria. Esta consulta es independiente del proyecto y de su carga semanal.</p>
+ <label>Tensión (kVp)<select id=eqKV><option>120</option><option>140</option></select></label>
+ <label>Material de origen<select id=eqSource><option>Plomo</option><option>Concreto estándar</option></select></label>
+ <label>Espesor de origen (mm)<input id=eqMM type=number min=0 step=any value=1></label>
+ <div id=eqBody aria-live=polite></div>
+ <button type=button id=eqPrint onclick="print()">Imprimir equivalencia / PDF</button>
+ <p>Curvas de TC · NCRP 147, figuras A.2 y A.3. Intervalo del programa de 0 a 3 mm de plomo y de 0 a 300 mm de concreto. Cada material se evalúa por separado. Esta equivalencia teórica no acredita la suficiencia de una barrera.</p></section>
+ <div id=seriesStats><div>Método<span></span></div><div>Tensión<span></span></div><div>Puntos evaluados<span></span></div><div>Superan el objetivo<span></span></div></div>
+<nav><a href="#project">Proyecto</a><a href="#workload">Carga</a><a id=navPlan href="#plan">Plano</a><a href="#barriers">Barreras</a><a href="#reviewTC">Resultados</a><a href="#design">Espesores</a><a href="#demand">Demanda</a><a href="#materials">Biblioteca</a><a href="#mortar">Mortero</a><a href="#brick">Ladrillo</a><a href="#ecuador">Ecuador</a><a href="#documento">Memoria</a></nav>
 <aside>Ejercicio de cálculo. Sin validación para obra o licenciamiento. Las cargas iniciales de CTDI y DLP proceden de NCRP 147. El mapa usa datos ficticios, sin relación con el hospital.</aside>
 <section id=project><h2>Proyecto local</h2>
  <div style="background:#e7f5f3;padding:14px;border-radius:12px;margin-bottom:12px">
@@ -49,7 +106,7 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
  <p>140 kVp · 100 exploraciones de abdomen y 35 de cabeza por semana. Se abre en la ruta CTDI₁₀₀ con seis puntos editables. Guarde su proyecto antes de cambiar. La copia de retorno dura hasta cerrar o recargar esta página.</p>
  <button type="button" id="openLesson">Cargar caso académico</button>
  <button type="button" id="backLesson" hidden>Volver al proyecto anterior</button>
- <p id="lessonStatus" role="status"></p></div><button onclick="saveProject()">Guardar proyecto JSON</button> <button onclick="importFile.click()">Abrir proyecto</button><input id=importFile type=file accept=".json" hidden><p id=msg>Guarde antes de cerrar. Se incluyen las lecturas del mapa y se omite la imagen de referencia.</p><details><summary>Auditoría matemática</summary><p id=auditBox></p><button onclick="audit()">Repetir pruebas</button></details></section><section id=workload><h2>01　Carga semanal</h2><label>Método<select id=route style="width:220px"><option>CTDI₁₀₀ periférico</option><option>DLP por examen</option><option>Mapa de isodosis</option></select></label>
+ <p id="lessonStatus" role="status"></p></div><button onclick="saveProject()">Guardar proyecto JSON</button> <button onclick="importFile.click()">Abrir proyecto</button><input id=importFile type=file accept=".json" hidden><p id=msg>Guarde antes de cerrar. Se incluyen las lecturas del mapa y se omite la imagen de referencia.</p><details><summary>Auditoría matemática</summary><p id=auditBox></p><button onclick="audit()">Repetir pruebas</button></details></section><section id=workload><h2>01　Carga semanal</h2>
 <div id=mapguide hidden>
 <aside>Ejemplo ficticio. Use solo mapas de kerma en aire sin blindaje, en µGy por rotación. No introduzca µSv, tasas ni valores por examen. Compruebe modelo, fantoma, filtro, plano, orientación y colimación total idénticos. Se admite ajuste lineal por mAs solo si está justificado para ese equipo.</aside>
 <p>El plano automático se desactiva en este método. Lea el valor directamente en cada punto ocupado. La distancia identifica el punto y no vuelve a dividir el kerma por d². Para cambiar de ubicación, actualice las lecturas. Cada fila corresponde a un mapa y a una técnica clínica.</p>
@@ -87,7 +144,12 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 <label>Curva común (kVp)<select id=kv><option>120</option><option>140</option></select></label>
 <aside id=warn hidden>Los ejemplos son de 120 kVp. Actualice los datos de carga para 140 kVp. El cambio de curva no convierte los índices de salida.</aside><p>Distancia desde el isocentro hasta el punto ocupado. T es la fracción de ocupación y P el objetivo semanal de kerma en aire. TC convencional · barreras secundarias, U = 1. B = mín(1, P / (T × Ksec)). NCRP 147 §4.1.1 · Seleccione la zona para aplicar su objetivo o edite P directamente. Use kerma en aire en mGy/sem, sin introducir dosis efectiva en mSv. Confirme la clasificación local. Introduzca 0 mm si no hay barrera.</p>
 <div id=puntos></div><button onclick="add(false,&quot;&quot;,&quot;&quot;,&quot;&quot;,.02)">+ Barrera</button></section>
-<section aria-live=polite id=out></section><section id=design><small>ESTUDIO DE ALTERNATIVAS</small><h2>Incertidumbre y espesores disponibles</h2>
+<section id=reviewTC><div id=focusTC><h2>Informe individual · TC</h2>
+ <label>Punto protegido<select id=pickTC></select></label>
+ <div id=oneTC></div><button type=button id=onePrint>Imprimir ficha individual / PDF</button>
+ <p>La memoria completa y el contraste incluyen todas las barreras de la ruta.</p></div>
+ <div id=batchTC hidden></div></section>
+ <section aria-live=polite id=out></section><section id=design><small>ESTUDIO DE ALTERNATIVAS</small><h2>Incertidumbre y espesores disponibles</h2>
 <label style="display:flex"><input style="width:auto" type=checkbox id=designOn>Evaluar la carga registrada e incluir el anexo en el PDF</label>
 <div hidden id=designPanel>
 <p>Introduzca límites simétricos justificados. El programa combina los extremos de kerma y distancia, manteniendo P y T fijos. El análisis es independiente de la proyección de demanda. En mapas, incluya el efecto de la posición en el límite del kerma.</p>
@@ -105,10 +167,10 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 <section id=demand><small>PLANIFICACIÓN</small><h2>Producción y crecimiento</h2><label style="display:flex;gap:8px"><input style="width:auto" type=checkbox id=projectOn>Simular demanda e incluir el anexo en la memoria</label>
 <div id=scenarioFields hidden><p>Introduzca la producción agregada del período o deje el total vacío para usar la carga semanal. La distribución se calcula a partir de las filas activas. Compruebe que representen la actividad del período. Los valores del ejemplo son ilustrativos.</p>
 <label><span id=volumeLabel></span><input id=volume type=number></label><label>Días del período<input id=periodDays type=number value=30></label><label>Crecimiento anual (%)<input id=growth type=number step=any value=5></label><label>Horizonte (años)<input id=horizon type=number value=5></label></div><div id=scenarioView aria-live=polite></div></section><section id=comparePanel><h2>Comparar CTDI₁₀₀ con DLP</h2>Complete el DLP opcional por serie en cada fila de CTDI₁₀₀. Use la misma adquisición, fantoma y tensión. La comparación reutiliza las series y barreras de esta ruta. La pestaña DLP por examen conserva su propia carga.<div id=compared></div></section>
-<section><h2>Modelo y límites</h2>
+<details class=groupTC><summary>Fundamentos y alcance de los modelos de cálculo</summary><section>
 Mapa manual (§ 5.6.2) · K en el punto = Σ lectura (µGy/rotación) × rotaciones/sem × (mAs clínicos / mAs de referencia) / 1000. El cociente solo se aplica con el mismo kVp y ancho de haz. Sin interpolación espacial. Las barreras del mapa se guardan por separado durante esta sesión.<p>NCRP Report 147 (2004), ecs. 5.6 y 5.10 y figuras A.2–A.3. CTDI₁₀₀ · K₁ = Σ N κ (L/pitch) mAs nCTDI₁₀₀, con κ de 0,0003 cm⁻¹ para cuerpo y 0,00009 cm⁻¹ para cabeza.<p>DLP · K₁ = Σ N · DLP · k, con k = 0,00036 cm⁻¹ para cuerpo (incluye 1,2) y 0,00009 cm⁻¹ para cabeza. K(d) = K₁ · (1 m/d)². B = mín(1, P/(T · K(d))). 
 <p>Archer inversa · x = ln[(B⁻ᵞ + β/α)/(1 + β/α)]/(αγ). Parámetros en orden α, β (mm⁻¹) y γ (adimensional).</p><div id=coef></div>
-<p>Se supone una única curva de tensión para toda la carga. Cada espesor corresponde a un material homogéneo por separado. El espesor mostrado es el total requerido. La comparación con P usa K(d) · T · B(x) para la barrera existente. No se modelan juntas, penetraciones ni se infieren variaciones angulares entre puntos. Verificar con datos del equipo y revisión independiente. No redondear hacia abajo para especificar materiales.</p></section>
+<p>Se supone una única curva de tensión para toda la carga. Cada espesor corresponde a un material homogéneo por separado. El espesor mostrado es el total requerido. La comparación con P usa K(d) · T · B(x) para la barrera existente. No se modelan juntas, penetraciones ni se infieren variaciones angulares entre puntos. Verificar con datos del equipo y revisión independiente. No redondear hacia abajo para especificar materiales.</p></section></details>
 <section id=materials><small>TRAZABILIDAD · MATERIALES</small><h2>Biblioteca de curvas</h2>
 <details><summary>Plomo y concreto · curvas incorporadas</summary><p>NCRP 147 (2004), figuras A.2 y A.3. Radiación secundaria de TC. Límites gráficos utilizados por la aplicación de 0 a 3 mm de plomo y de 0 a 300 mm de concreto estándar. Verifique la composición y densidad del material instalado. Los coeficientes de la tensión activa aparecen en Modelo y límites.</p></details>
 <p>Complete primero la curva en Ladrillo o Mortero. Después, registre su procedencia aquí. Una ficha por ensayo. Los campos sin registrar se perderán al cerrar.</p>
@@ -132,7 +194,7 @@ Mapa manual (§ 5.6.2) · K en el punto = Σ lectura (µGy/rotación) × rotacio
 <section id=ecuador><small>ECUADOR · REVISIÓN DOCUMENTAL</small><h2>Preparación del expediente de TC</h2>
 <p>Guía parcial según el <a href="https://esacc.corteconstitucional.gob.ec/storage/api/v1/10_DWL_FL/eyJjYXJwZXRhIjoicm8iLCJ1dWlkIjoiNDZkNzE1NGMtN2QxZS00NjQyLTg5NjgtYTgxNTQ1NjI0YjNiLnBkZiJ9#page=53" target="_blank" rel="noopener">Suplemento del Registro Oficial 11 del 25 de febrero de 2022</a>. Confirme vigencia y requisitos con la autoridad. Marque al finalizar. Los cambios en los datos reinician la revisión. Las marcas pertenecen a la sesión y al PDF, no al JSON.</p>
 <details open><summary>Datos generales y técnicos</summary><div id=ecData></div></details><h3>Puntos del plano</h3><p>Use códigos únicos en sentido horario. U = 1 para radiación secundaria. Cambiar ZC o ZNC restablece P al valor NCRP correspondiente. Complete los nombres de las áreas en Barreras. Los datos del expediente se guardan en el JSON local. Proteja los datos personales.</p><div id=ecRows></div><div id=ecList></div><p id=ecStatus></p></section>
-<section id=documento><h2>04　Memoria técnica</h2><div id=metaFields></div><p>Complete la identificación y revise la vista previa. Guarde el proyecto JSON para continuar en otra sesión.</p></section>
+<section id=documento><button style="width:100%;margin-bottom:10px" id=sendPy>Enviar cálculo actual a Python</button><p id=sent></p><h2>04　Informe técnico del cálculo</h2><button onclick="identityTC.open=true;identityTC.scrollIntoView()">Identificación de la memoria</button><p>Complete la identificación y revise la vista previa. Guarde el proyecto JSON para continuar en otra sesión.</p></section>
 <button onclick="memory.classList.toggle('show');memory.scrollIntoView()">Ver u ocultar memoria</button>
 <button id=pdf onclick="print()">Imprimir / Guardar PDF</button> <button onclick="if(confirm('¿Descartar los cambios y restaurar el ejemplo?'))location.reload()">Restaurar ejemplo</button>
 <main id=memory></main>
@@ -830,6 +892,61 @@ function updatePair(valid,C){
  return [show(a),show(b),Number.isFinite(a+b)&&Math.max(a,b)<=limit?delta(b-a,n):'—']
  })]))
 }
+function equivalentTC(v,i,x){
+ const curvesTC=curves[v],limit=[3,300]
+ if(!Number.isFinite(x)||x<0||x>limit[i])return null
+ const B=transmission(x,curvesTC[i])
+ const y=thickness(B,curvesTC[1-i])
+ return {B,y:y<=limit[1-i]?y:null}
+}
+function updateEquivTC(){
+ const i=eqSource.selectedIndex,v=eqKV.value,x=eqMM.valueAsNumber
+ const r=equivalentTC(v,i,x)
+ eqBody.replaceChildren();eqPrint.disabled=!r||r.y===null
+ if(!r){eqBody.textContent='Introduzca un espesor de 0 a '+(i?300:3)+' mm.';return}
+ const line=(tag,t)=>{let e=document.createElement(tag);e.textContent=t;eqBody.append(e)}
+ line('p',v+' kVp · '+eqSource.value+' · '+x+' mm · B = '+r.B.toPrecision(7))
+ line('strong',r.y===null?'Equivalencia fuera de la curva disponible':Number(r.y.toPrecision(7))+' mm de '+(i?'plomo':'concreto estándar'))
+ line('p','Archer · B(x) = [(1 + β/α) exp(αγx) − β/α]^(−1/γ). Para el destino se invierte la curva a igual B.')
+ curves[v].forEach(([a,b,g],j)=>line('p',(j?'Concreto':'Plomo')+' · α = '+a+' mm⁻¹ · β = '+b+' mm⁻¹ · γ = '+g))
+}
+let lastTC=[]
+function presentTC(){
+ const mode=modes.querySelector(':checked').value
+ document.body.classList.toggle('equivTC',mode==='eq')
+ eqTC.hidden=mode!=='eq';focusTC.hidden=mode!=='single';batchTC.hidden=mode!=='batch'
+ if(mode==='eq'){updateEquivTC();return}
+ const rows=lastTC,idx=Math.max(0,Math.min(rows.length-1,pickTC.selectedIndex))
+ const mm=(x,n)=>x>[3,300][n]?'Fuera de curva':Number(x.toPrecision(6))+' mm'
+ pickTC.replaceChildren(...rows.map(([n],j)=>new Option((j+1)+' · '+n,j)))
+ pickTC.selectedIndex=idx
+ oneTC.replaceChildren();batchTC.replaceChildren()
+ onePrint.disabled=!rows.length
+ if(!rows.length){oneTC.textContent=batchTC.textContent='Complete la carga y revise todas las barreras para ver resultados.';return}
+ if(mode==='batch'){
+ const title=document.createElement('h2');title.textContent='Comparación de barreras · '+rows.length+' puntos'
+ const table=document.createElement('table');batchTC.append(title,table)
+ const line=(v,tag)=>{let tr=table.insertRow();for(let t of v){let el=document.createElement(tag);el.textContent=t;tr.append(el)}}
+ line(['Punto','K (mGy/sem)','B','Plomo','Concreto','Existente vs. P'],'th')
+ rows.forEach(([name,K,B,pb,con,tr,res,ratio])=>line([name,K.toPrecision(5),B.toPrecision(5),mm(pb,0),mm(con,1),ratio>1?'Supera P':'Dentro de P'],'td'))
+ return
+ }
+ const [name,K,B,pb,con,tr,res,ratio,i,x]=rows[idx]
+ const [,d,t,p]=vals(puntos.children[idx])
+ const line=(tag,txt)=>{const el=document.createElement(tag);el.textContent=txt;oneTC.append(el)}
+ line('h3',name+' · '+route.selectedOptions[0].text+' · '+kv.value+' kVp')
+ const ident=vals(metaFields).filter(Boolean).join(' · ')
+ if(ident)line('p',ident)
+ line('p','Distancia '+d+' m · T = '+t+' · P = '+p+' mGy/sem · U = 1')
+ line('p','B = mín(1, '+p+' / ('+t+' × '+K.toPrecision(7)+')) = '+B.toPrecision(7))
+ line('strong','Plomo · '+mm(pb,0)+'   /   Concreto · '+mm(con,1))
+ line('p','Barrera existente · '+x+' mm de '+(i?'concreto':'plomo')+' · K × T × B(x) = '+res.toPrecision(6)+' mGy/sem · '+(ratio>1?'Supera P':'Dentro de P'))
+ line('p','Espesores totales alternativos · NCRP 147 · Borrador para revisión independiente.')
+ if(lessonMode)line('p',lessonNote)
+}
+for(const el of [modes,eqTC,pickTC])el.addEventListener('input',e=>{e.stopPropagation();presentTC()})
+onePrint.onclick=()=>{document.body.classList.add('singlePrint');window.print()}
+window.addEventListener('afterprint',()=>document.body.classList.remove('singlePrint'))
 function calc(){displayTC();
 let geoOK=drawPlan()
 warn.hidden=kv.value==="120"||(lessonMode&&ct)
@@ -886,7 +1003,7 @@ if(valid&&!mapMode&&linked()){
  summaryBox.textContent=n+' · '+d.toPrecision(5)+' mGy/sem · '+(pb>3?'Pb fuera de curva':pb.toFixed(4)+' mm Pb')+' / '+(con>300?'Concreto fuera de curva':con.toFixed(2)+' mm concreto')
 }
 updatePair(valid,C);compareRows(valid?results:[],K,C);memory.textContent='Cálculo incompleto. Revise los parámetros antes de emitir la memoria.';if(valid)report(results,K,C);forecast(valid?results:[],C);pdf.disabled=!valid;evaluateDesign(valid?results:[],C);out.textContent=''
-ecReport(valid?results:[]);updateStats(valid?results:[]);orient(valid?results:[],C)
+ecReport(valid?results:[]);lastTC=valid?results:[];presentTC();updateStats(lastTC);orient(valid?results:[],C)
 if(projectOn.checked&&!scenarioView.childElementCount)pdf.disabled=true
 if(pdf.disabled&&valid)memory.textContent='Corrija o desactive el anexo incompleto antes de generar la memoria.'
 if(!valid){out.textContent=(ct?'Si ingresa DLP por serie, use valores positivos. ':'')+(mapMode?'Revise lecturas positivas en cada punto y coincidencia de kVp. ':'')+'Complete al menos un protocolo y una barrera. Use nombres y valores positivos, exámenes enteros y T ≤ 1. Espesor existente de 0 a 3 mm de Pb o de 0 a 300 mm de concreto.';return}
@@ -939,6 +1056,7 @@ function lessonTC(){
  return p
 }
 function switchTC(p){
+ modes.querySelector("[value=batch]").checked=true
  restore(p)
  if(typeof sent!=='undefined')sent.textContent='Proyecto cambiado. Envíe la nueva copia para actualizar Python.'
 }
