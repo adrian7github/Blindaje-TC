@@ -6,21 +6,23 @@ import streamlit as st
 from motor import evaluar
 
 ROOT = Path(__file__).parent
-st.set_page_config(page_title="Blindaje TC · Contraste", layout="wide")
-st.caption("FÍSICA MÉDICA   /   REVISIÓN NUMÉRICA   /   1.0 RC9")
-st.title("Blindaje en tomografía")
-st.write(
-    "Contraste por bisección del cálculo nominal. Los ejemplos son educativos y requieren validación independiente."
-)
+st.set_page_config(page_title="CALC-TC · Blindajes en tomografía", layout="wide")
+st.markdown("""<style>
+.block-container {padding-top: 3.4rem; padding-bottom: 1rem}
+div.stButton > button, div.stDownloadButton > button {
+  border: 1px solid #aaa; border-bottom: 3px solid #898e95; border-radius: 12px;
+  box-shadow: 0 4px 9px rgba(0,0,0,.12);
+}
+</style>""",unsafe_allow_html=True)
+st.title("Blindajes en tomografía computarizada")
 from streamlit.components.v1 import declare_component
 
 editor = declare_component("editor_tc", path=str(ROOT / "editor"))
 work, review = st.tabs(["Calculadora y memoria", "Contraste Python"])
 with work:
-    st.caption(
-        "Guarde el JSON antes de cerrar. Para imprimir si el navegador bloquea la impresión integrada, abra el JSON en la calculadora HTML."
-    )
     enviado = editor(key="tc", default=None)
+    with st.expander("Ayuda para guardar e imprimir"):
+        st.write("Guarde el JSON antes de cerrar. Si el navegador bloquea la impresión integrada, abra el proyecto en la versión HTML.")
 with review:
     st.caption(
         "La revisión usa una copia. Los cambios posteriores requieren un nuevo envío desde la calculadora."
@@ -197,3 +199,4 @@ with review:
             st.table([{"Punto":x["punto"],"Sector supuesto":x["sector"],"K (mGy/sem)":mostrar(x["K"]),"B":mostrar(x["B"]),"Pb (mm)":mostrar(x["Pb"]),"Concreto (mm)":mostrar(x["concreto"])} for x in ang])
             st.download_button("Descargar escenarios angulares",json.dumps({"kVp":p["kv"],"porcentaje":factor,"escenarios":ang},ensure_ascii=False,indent=2).encode(),"escenarios-TC.json","application/json")
             st.markdown("[Factores de dispersión · AAPM, diapositiva 21](https://amos3.aapm.org/abstracts/pdf/155-55110-1531640-161130-419053356.pdf#page=21)")
+
