@@ -41,6 +41,7 @@ with review:
         "DLP · NCRP 147",
         "Mapa manual · simulación",
         "DLP · OIEA, punto B",
+        "DLP · OIEA, cinco puntos A–E",
     ]
     caso = st.selectbox("Ejemplo", casos, disabled=bool(enviado) or archivo is not None)
     factor = st.slider("Carga respecto al registro (%)", 10, 300, 100, 5)
@@ -80,7 +81,12 @@ with review:
         st.stop()
     metodo = ["CTDI₁₀₀", "DLP", "Mapa manual"][p["active"]]
     st.subheader(f"{metodo} · {p['kv']} kVp")
-    if not enviado and not archivo and "OIEA" in caso:
+    if not enviado and not archivo and caso == casos[4]:
+        st.info("OIEA · Cap. 24, fig. 24.5, pp. 657–658. Se usaron las distancias y ocupaciones del ejercicio. El DLP incluye 1,4 una sola vez. P = 0,02 mGy/sem, 120 kVp y 0 mm existentes son supuestos ilustrativos. Los espesores se recalculan y no son especificaciones de obra.")
+        st.write("La ocupación del pasillo (T = 1/8) reduce el kerma ponderado sin cambiar el kerma incidente.")
+        st.table([{"Punto": f["punto"], "K (mGy/sem)": round(f["K"], 6), "T": f["T"], "K × T (mGy/sem)": round(f["K"]*f["T"],6)} for f in filas])
+        st.download_button("Descargar ejemplo base al 100 %", json.dumps(p,ensure_ascii=False,indent=2).encode(),"OIEA-TC-A-E.json","application/json")
+    elif not enviado and not archivo and "OIEA" in caso:
         st.info(
             "El ejercicio del OIEA contrasta solo el kerma en B. Se incluye 1,4 en el DLP de entrada. P y la curva de 120 kVp se usan para ilustrar el resto."
         )
