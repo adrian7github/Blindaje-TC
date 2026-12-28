@@ -57,7 +57,7 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 <p>Elige una barrera y pulsa «Vincular». Los puntos manuales siguen independientes. Pulsa dentro de la sala para situar el isocentro. Origen en la esquina superior izquierda, altura desde el piso.</p>
 <div id=geom></div><div id=turnPanel hidden><h3>Orientación del tomógrafo · DLP</h3><label>Frente hacia A a 0°, B a 90°, C a 180° y D a 270°<input id=rotTC type=range style="width:100%" min=0 max=359 value=0></label> <b id=bearing></b>
 <p>La flecha señala el frente. Naranja · frontal. Azul · posterior. Verde · gantry. La tabla mide el ángulo desde el plano de exploración. Vincule los puntos para calcular espesores.</p>
-<div id=turnTable style="overflow:auto"></div><small>Simulación en planta, limitada a los puntos vinculados de paredes, puerta y ventana. Se excluyen puntos manuales, techo y piso. En −20° y +40° se toma el sector externo. No reduzca el blindaje basándose en la sombra del gantry sin verificación específica. La memoria y el cálculo nominal no cambian. <a href="https://amos3.aapm.org/abstracts/pdf/155-55110-1531640-161130-419053356.pdf#page=21" target="_blank" rel="noopener">Factores de dispersión · diapositiva 21</a></small></div>
+<div><button type="button" onclick="refAngleTC.value=rotTC.value;calc()">Fijar giro como referencia</button> <button type="button" onclick="refAngleTC.value=-1;calc()">Quitar comparación</button><input type=hidden id=refAngleTC value="-1"><p id=compareTextTC></p></div><div id=turnTable style="overflow:auto"></div><small>Simulación en planta, limitada a los puntos vinculados de paredes, puerta y ventana. Se excluyen puntos manuales, techo y piso. En −20° y +40° se toma el sector externo. No reduzca el blindaje basándose en la sombra del gantry sin verificación específica. La memoria y el cálculo nominal no cambian. <a href="https://amos3.aapm.org/abstracts/pdf/155-55110-1531640-161130-419053356.pdf#page=21" target="_blank" rel="noopener">Factores de dispersión · diapositiva 21</a></small></div>
 <svg id=room viewBox="0 0 600 404" style="width:100%;background:#f2f7f9;border-radius:14px;cursor:crosshair" aria-label="Planta y corte vertical de la sala"></svg>
 <div id=choices></div>
 <p id=measure></p>
@@ -462,7 +462,7 @@ function snapshot(){rememberDemand()
 
  let a=sets.slice(),b=points.slice()
  a[active]=[...protocolos.children];b[+mapMode]=[...puntos.children]
- return {format:'TC09',rotation:+rotTC.value,libraryTC,mortarData:vals(mortar),brickData:vals(brick),ecuador:{data:vals(ecData),points:b.map(group=>group&&group.map(r=>vals(ecPoint(r))))},design:[designOn.checked,...vals(specs)],scenarios:scenarios.map(r=>[...r]),active,selected,kv:kv.value,geom:vals(geom),meta:vals(metaFields),series:a.map(arr=>arr&&arr.map(vals)),sites:b.map(arr=>arr&&arr.map(r=>[r.dataset.wall??null,vals(r)]))}
+ return {format:'TC09',rotation:+rotTC.value,referenceAngle:+refAngleTC.value,libraryTC,mortarData:vals(mortar),brickData:vals(brick),ecuador:{data:vals(ecData),points:b.map(group=>group&&group.map(r=>vals(ecPoint(r))))},design:[designOn.checked,...vals(specs)],scenarios:scenarios.map(r=>[...r]),active,selected,kv:kv.value,geom:vals(geom),meta:vals(metaFields),series:a.map(arr=>arr&&arr.map(vals)),sites:b.map(arr=>arr&&arr.map(r=>[r.dataset.wall??null,vals(r)]))}
 }
 function saveProject(){
  let json=JSON.stringify(snapshot())
@@ -523,7 +523,7 @@ function restore(p){
  fill(ecData.cloneNode(true),ec.data)
  newPts.forEach((group,j)=>{if(group){check(ec.points[j].length===group.length);group.forEach((r,i)=>fill(ecPoint(r),ec.points[j][i]))}})
  }
- check(p.rotation===undefined||Number.isInteger(p.rotation)&&p.rotation>=0&&p.rotation<360);rotTC.value=p.rotation??0;libraryTC=restored;recordStatus.textContent="";recordFields.querySelectorAll("input").forEach(e=>e.value="");fill(brick,brickVals);fill(mortar,mortarVals);fill(ecData,ec?ec.data:ecNames.map(()=>''));designOn.checked=config[0];fill(specs,config.slice(1));scenarios=projected;recallDemand(p.active);sets=newSets;points=newPts;selected=p.selected;kv.value=p.kv;fill(geom,p.geom);fill(metaFields,p.meta)
+ check(p.rotation===undefined||Number.isInteger(p.rotation)&&p.rotation>=0&&p.rotation<360);refAngleTC.value=Number.isInteger(p.referenceAngle)&&p.referenceAngle>=0&&p.referenceAngle<360?p.referenceAngle:-1;rotTC.value=p.rotation??0;libraryTC=restored;recordStatus.textContent="";recordFields.querySelectorAll("input").forEach(e=>e.value="");fill(brick,brickVals);fill(mortar,mortarVals);fill(ecData,ec?ec.data:ecNames.map(()=>''));designOn.checked=config[0];fill(specs,config.slice(1));scenarios=projected;recallDemand(p.active);sets=newSets;points=newPts;selected=p.selected;kv.value=p.kv;fill(geom,p.geom);fill(metaFields,p.meta)
  active=p.active;route.selectedIndex=active;ct=active===0;mapMode=active===2
  protocolos.replaceChildren(...sets[active]);puntos.replaceChildren(...points[+mapMode])
  guide.hidden=!ct;dlp.hidden=ct;normal.hidden=mapMode;mapguide.hidden=!mapMode
@@ -653,7 +653,7 @@ function sectorInfo(dx,dy,deg){
 }
 function orient(rows,C){
  turnPanel.hidden=active!==1
- turnTable.replaceChildren()
+ turnTable.replaceChildren();compareTextTC.textContent=+refAngleTC.value<0?'Fije un giro y mueva el control para comparar.':`Actual ${rotTC.value}° frente a referencia ${refAngleTC.value}°. Ambos se recalculan con la misma geometría y carga.`
  if(active!==1||!readyPlan)return
  const deg=+rotTC.value
  bearing.textContent=deg+'°'
@@ -673,15 +673,20 @@ function orient(rows,C){
  for(let row of protocolos.children){let [,ref,n,d]=vals(row);totals[+(ref==='Cabeza')]+=n*d}
  let table=document.createElement('table')
  function line(values){let tr=table.insertRow();for(let value of values){let cell=tr.insertCell();cell.style.cssText='padding:6px;border-bottom:1px solid #ccdadd';cell.textContent=value}}
- line(['Punto','Ángulo','Sector','K (mGy/sem)','Pb (mm)','Concreto (mm)'])
+ const base=+refAngleTC.value
+ const labels=['Frontal','Posterior','Gantry']
+ line(['Punto','Ángulo','Sector','K (mGy/sem)','Pb (mm)','Concreto (mm)',...(base>=0?['Sector a '+base+'°','K ref. (mGy/sem)','Pb ref. (mm)','Concreto ref. (mm)']:[])])
  dirs.forEach(([dx,dy],i)=>{
  let [alpha,j]=sectorInfo(dx,dy,deg),row=linked(i)
  let data=[namesPlan[i],(Math.abs(alpha)<1e-8?0:alpha).toFixed(2)+'°',['Frontal','Posterior','Gantry'][j]]
- if(row){
+ function result(j){if(row){
  let [,d,t,p]=vals(row),K=(totals[0]*[.36,.30,.04][j]+totals[1]*[.14,.14,.014][j])/1000/d**2
  let B=Math.min(1,p/(K*t))
- data.push(K.toPrecision(5),...C.map((curve,l)=>{let mm=thickness(B,curve);return mm>[3,300][l]?'Fuera de curva':mm.toPrecision(5)}))
- }else data.push('Sin vincular','—','—')
+ return [K.toPrecision(5),...C.map((curve,l)=>{let mm=thickness(B,curve);return mm>[3,300][l]?'Fuera de curva':mm.toPrecision(5)})]
+ }return ['Sin vincular','—','—']}
+ data.push(...result(j))
+ if(base>=0){let [,prev]=sectorInfo(dx,dy,base);data.push(labels[prev],...result(prev))}
+ 
  line(data);table.rows[i+1].cells[2].style.color=colors[j]
  })
  turnTable.append(table)
