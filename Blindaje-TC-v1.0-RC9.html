@@ -43,7 +43,13 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 <div id=seriesStats><div>Método<span></span></div><div>Tensión<span></span></div><div>Puntos evaluados<span></span></div><div>Superan el objetivo<span></span></div></div></header>
 <nav><a href="#project">Proyecto</a><a href="#workload">Carga</a><a id=navPlan href="#plan">Plano</a><a href="#barriers">Barreras</a><a href="#out">Resultados</a><a href="#design">Espesores</a><a href="#demand">Demanda</a><a href="#materials">Biblioteca</a><a href="#mortar">Mortero</a><a href="#brick">Ladrillo</a><a href="#ecuador">Ecuador</a><a href="#documento">Memoria</a></nav>
 <aside>Ejercicio de cálculo. Sin validación para obra o licenciamiento. Las cargas iniciales de CTDI y DLP proceden de NCRP 147. El mapa usa datos ficticios, sin relación con el hospital.</aside>
-<section id=project><h2>Proyecto local</h2><button onclick="saveProject()">Guardar proyecto JSON</button> <button onclick="importFile.click()">Abrir proyecto</button><input id=importFile type=file accept=".json" hidden><p id=msg>Guarde antes de cerrar. Se incluyen las lecturas del mapa y se omite la imagen de referencia.</p><details><summary>Auditoría matemática</summary><p id=auditBox></p><button onclick="audit()">Repetir pruebas</button></details></section><section id=workload><h2>01　Carga semanal</h2><label>Método<select id=route style="width:220px"><option>CTDI₁₀₀ periférico</option><option>DLP por examen</option><option>Mapa de isodosis</option></select></label>
+<section id=project><h2>Proyecto local</h2>
+ <div style="background:#e7f5f3;padding:14px;border-radius:12px;margin-bottom:12px">
+ <b>Práctica de clase · TC en sótano</b>
+ <p>140 kVp · 100 exploraciones de abdomen y 35 de cabeza por semana. Se abre en la ruta CTDI₁₀₀ con seis puntos editables. Guarde su proyecto antes de cambiar. La copia de retorno dura hasta cerrar o recargar esta página.</p>
+ <button type="button" id="openLesson">Cargar caso académico</button>
+ <button type="button" id="backLesson" hidden>Volver al proyecto anterior</button>
+ <p id="lessonStatus" role="status"></p></div><button onclick="saveProject()">Guardar proyecto JSON</button> <button onclick="importFile.click()">Abrir proyecto</button><input id=importFile type=file accept=".json" hidden><p id=msg>Guarde antes de cerrar. Se incluyen las lecturas del mapa y se omite la imagen de referencia.</p><details><summary>Auditoría matemática</summary><p id=auditBox></p><button onclick="audit()">Repetir pruebas</button></details></section><section id=workload><h2>01　Carga semanal</h2><label>Método<select id=route style="width:220px"><option>CTDI₁₀₀ periférico</option><option>DLP por examen</option><option>Mapa de isodosis</option></select></label>
 <div id=mapguide hidden>
 <aside>Ejemplo ficticio. Use solo mapas de kerma en aire sin blindaje, en µGy por rotación. No introduzca µSv, tasas ni valores por examen. Compruebe modelo, fantoma, filtro, plano, orientación y colimación total idénticos. Se admite ajuste lineal por mAs solo si está justificado para ese equipo.</aside>
 <p>El plano automático se desactiva en este método. Lea el valor directamente en cada punto ocupado. La distancia identifica el punto y no vuelve a dividir el kerma por d². Para cambiar de ubicación, actualice las lecturas. Cada fila corresponde a un mapa y a una técnica clínica.</p>
@@ -253,6 +259,11 @@ room.onclick=e=>{
 
 const metaLabels=['Establecimiento','Sala y ubicación','Fabricante y modelo','Serie del equipo','Fecha del estudio','Responsable','Fuente de los datos','Criterio para P y T']
 metaFields.innerHTML=metaLabels.map(l=>'<label>'+l+'<input maxlength="180" style="width:235px"></label>').join('')
+function sameExtra(i,x,pb,con){
+ const total=i?con:pb
+ if(!lessonMode||!(x>0)||total>(i?300:3))return ''
+ return ' Diferencia teórica si se añade el mismo material homogéneo ('+(i?'concreto estándar':'plomo')+'): '+Math.max(0,total-x).toFixed(3)+' mm.'
+}
 function report(rows,K,C){
  const val=e=>Array.from(e.querySelectorAll('input,select'),i=>i.value)
  const fmt=n=>Number(n.toPrecision(7)).toString()
@@ -262,7 +273,7 @@ function report(rows,K,C){
  let html='<header>BLINDAJE TC　 /　 1.0 RC9　　 •　　 BORRADOR PARA REVISIÓN</header><h1>Memoria de cálculo de blindaje en TC</h1><p>'+route.selectedOptions[0].text+' · '+kv.value+' kVp · Radiación secundaria</p>'
  html+=table(['Identificación','Datos del proyecto'],metaLabels.map((l,i)=>[l,data[i].trim()||'Pendiente']))
  html+='<p>'+(missing?'Identificación incompleta. ':'')+'El programa incluye datos de ejemplo. Verificar su sustitución y la procedencia de cada entrada antes de interpretar los resultados.</p>'
- if(kv.value==='140')html+='<p>Curva de 140 kVp. Confirme que la carga corresponde a esta tensión. Los índices de ejemplo corresponden a 120 kVp y no se convierten automáticamente.</p>'
+ if(lessonMode)html+='<aside>'+lessonNote+'</aside>';if(kv.value==='140'&&!(lessonMode&&ct))html+='<p>Curva de 140 kVp. Confirme que la carga corresponde a esta tensión. Los índices de ejemplo corresponden a 120 kVp y no se convierten automáticamente.</p>'
  let series=Array.from(protocolos.children,val)
  html+='<h2>1. Carga de trabajo semanal</h2>'
  if(mapMode)html+=table(['Mapa','Rotaciones/sem','mAs ref.','mAs clínicos','kVp'],series)+'<p>Lecturas en µGy por rotación. Se presupone igual colimación, filtro, fantoma y geometría. Verificar la proporcionalidad con los mAs. No se aplica una segunda corrección por distancia.</p>'
@@ -290,7 +301,7 @@ function report(rows,K,C){
  rows.forEach(([n,D,B,pb,con,tr,res,ratio,i,x],j)=>{
  let row=pts[j],[,d,t,p]=val(row),wall=row.dataset.wall
  let substitution=mapMode?series.map(([,rot,ref,clin],l)=>row.querySelectorAll('.readings input')[l].value+' × '+rot+' × ('+clin+' / '+ref+') / 1000').join(' + '):fmt(K)+' / '+fmt(+d)+'²'
- html+='<div class="item"><b>'+esc(n)+(wall===undefined?' · Punto manual':namesPlan[wall]===n?'':' · '+namesPlan[wall])+'</b>'+(wall===undefined?'':'<br>'+formulasTC[wall])+'<br>K = '+esc(substitution)+' = '+fmt(D)+' mGy/sem<br>B = mín(1, '+p+' / ('+t+' × '+fmt(D)+')) = '+fmt(B)+C.map(([a,b,g],idx)=>'<br>'+(idx?'Concreto':'Pb')+' · ln[(B<sup>−'+g+'</sup> + '+b+'/'+a+') / (1 + '+b+'/'+a+')] / ('+a+' × '+g+')').join('')+'<br>Espesor total (mm) · Pb '+thick(pb,3)+' / Concreto '+thick(con,300)+'<br>Existente · '+x+' mm de '+(i?'concreto':'plomo')+'. Kerma ponderado = '+fmt(D)+' × '+t+' × '+fmt(tr)+' = '+fmt(res)+' mGy/sem. '+(ratio>1?'Supera P.':'Dentro de P.')+'</div>'
+ html+='<div class="item"><b>'+esc(n)+(wall===undefined?' · Punto manual':namesPlan[wall]===n?'':' · '+namesPlan[wall])+'</b>'+(wall===undefined?'':'<br>'+formulasTC[wall])+'<br>K = '+esc(substitution)+' = '+fmt(D)+' mGy/sem<br>B = mín(1, '+p+' / ('+t+' × '+fmt(D)+')) = '+fmt(B)+C.map(([a,b,g],idx)=>'<br>'+(idx?'Concreto':'Pb')+' · ln[(B<sup>−'+g+'</sup> + '+b+'/'+a+') / (1 + '+b+'/'+a+')] / ('+a+' × '+g+')').join('')+'<br>Espesor total (mm) · Pb '+thick(pb,3)+' / Concreto '+thick(con,300)+'<br>Existente · '+x+' mm de '+(i?'concreto':'plomo')+'. Kerma ponderado = '+fmt(D)+' × '+t+' × '+fmt(tr)+' = '+fmt(res)+' mGy/sem. '+(ratio>1?'Supera P.':'Dentro de P.')+sameExtra(i,x,pb,con)+'</div>'
  })
  let over=rows.filter(r=>r[7]>1).length
  html+='<div class="item"><h2>5. Conclusión y revisión</h2><p>Total de puntos evaluados · '+rows.length+'. Superan P con el espesor registrado · '+over+'. Dentro de P · '+(rows.length-over)+'. El valor cero de espesor representa ausencia de blindaje en el modelo.</p><p>Verificar carga, materiales, ocupación, geometría, juntas, penetraciones y normativa aplicable. Esta estimación no certifica el diseño ni autoriza obras. Se requiere revisión independiente.</p><br>____________________________________<br>'+esc(data[5]||'Responsable de la revisión')+' · Firma y fecha</div>'
@@ -497,7 +508,7 @@ function snapshot(){rememberDemand()
 
  let a=sets.slice(),b=points.slice()
  a[active]=[...protocolos.children];b[+mapMode]=[...puntos.children]
- return {format:'TC09',rotation:+rotTC.value,referenceAngle:+refAngleTC.value,libraryTC,mortarData:vals(mortar),brickData:vals(brick),ecuador:{data:vals(ecData),points:b.map(group=>group&&group.map(r=>vals(ecPoint(r))))},design:[designOn.checked,...vals(specs)],scenarios:scenarios.map(r=>[...r]),active,selected,kv:kv.value,geom:vals(geom),meta:vals(metaFields),series:a.map(arr=>arr&&arr.map(vals)),sites:b.map(arr=>arr&&arr.map(r=>[r.dataset.wall??null,vals(r)]))}
+ return {format:'TC09',academicBasement:lessonMode,rotation:+rotTC.value,referenceAngle:+refAngleTC.value,libraryTC,mortarData:vals(mortar),brickData:vals(brick),ecuador:{data:vals(ecData),points:b.map(group=>group&&group.map(r=>vals(ecPoint(r))))},design:[designOn.checked,...vals(specs)],scenarios:scenarios.map(r=>[...r]),active,selected,kv:kv.value,geom:vals(geom),meta:vals(metaFields),series:a.map(arr=>arr&&arr.map(vals)),sites:b.map(arr=>arr&&arr.map(r=>[r.dataset.wall??null,vals(r)]))}
 }
 function saveProject(){
  let json=JSON.stringify(snapshot())
@@ -564,7 +575,7 @@ function restore(p){
  active=p.active;route.selectedIndex=active;ct=active===0;mapMode=active===2
  protocolos.replaceChildren(...sets[active]);puntos.replaceChildren(...points[+mapMode])
  guide.hidden=!ct;dlp.hidden=ct;normal.hidden=mapMode;mapguide.hidden=!mapMode
- upload.value='';upload.onchange();calc()
+ lessonMode=p.academicBasement===true;upload.value='';upload.onchange();calc()
 }
 importFile.onchange=async()=>{
  let file=importFile.files[0];if(!file)return
@@ -749,7 +760,9 @@ function orient(rows,C){
 }
 function calc(){displayTC();
 let geoOK=drawPlan()
-warn.hidden=kv.value==="120"
+warn.hidden=kv.value==="120"||(lessonMode&&ct)
+ lessonStatus.textContent=lessonMode?lessonNote:''
+ if(lessonMode&&(!ct||kv.value!=='140'))lessonStatus.textContent+=' La ruta o la tensión actual difiere del ejercicio. Revise las entradas.'
 if(mapMode)syncMap()
 let K=0,C=curves[kv.value],results=[],valid=geoOK&&protocolos.childElementCount&&puntos.childElementCount
 coef.textContent='Pb · '+C[0].join(' / ')+'　 Concreto estándar · '+C[1].join(' / ')
@@ -806,17 +819,18 @@ if(projectOn.checked&&!scenarioView.childElementCount)pdf.disabled=true
 if(pdf.disabled&&valid)memory.textContent='Corrija o desactive el anexo incompleto antes de generar la memoria.'
 if(!valid){out.textContent=(ct?'Si ingresa DLP por serie, use valores positivos. ':'')+(mapMode?'Revise lecturas positivas en cada punto y coincidencia de kVp. ':'')+'Complete al menos un protocolo y una barrera. Use nombres y valores positivos, exámenes enteros y T ≤ 1. Espesor existente de 0 a 3 mm de Pb o de 0 a 300 mm de concreto.';return}
 out.innerHTML=mapMode?'<h2>03　Kerma semanal por punto · mapa manual</h2>':'<h2>03　Kerma secundario a 1 m · '+K.toPrecision(7)+' mGy/sem</h2>'
+if(lessonMode){let note=document.createElement('aside');note.textContent=lessonNote;out.append(note)}
 for(let [s,D,B,pb,con,tr,residual,ratio,i,x] of results){
 let r=document.createElement('article');r.innerHTML='<b></b><p>Sin blindaje · '+D.toPrecision(6)+' mGy/sem　|　Transmisión B · '+B.toPrecision(6)+'</p><strong>'+(B===1?'El modelo no requiere atenuación adicional':(pb>3?'Pb fuera de curva':pb.toPrecision(7)+' mm de Pb')+'　o　'+(con>300?'Concreto fuera de curva':con.toPrecision(7)+' mm de concreto'))+'</strong>';r.firstChild.textContent=s;let info=document.createElement('p')
 info.style.cssText='border-left:4px solid '+(ratio>1?'#b04513':'#08776c')+';padding:10px;background:#f2f6f7'
 info.textContent=x+' mm de '+(i?'concreto':'plomo')+' · Transmisión existente '+tr.toPrecision(8)+' · Kerma semanal ponderado por T = '+residual.toPrecision(6)+' mGy/sem ('+(100*ratio).toPrecision(5)+' % de P). '+(ratio>1?'Supera el objetivo calculado.':'Dentro del objetivo calculado.')
-r.append(info);out.append(r)}
+info.textContent+=sameExtra(i,x,pb,con);r.append(info);out.append(r)}
 }
 function load(){
  if(ct){add(true,'Cuerpo',60,50,'',false,1.35,250,.138);add(true,'Cabeza',40,20,'',true,1,300,.223)}
  else{add(true,'Cuerpo',150,770);add(true,'Cabeza',30,1680,'',true)}
 }
-let active=0
+let lessonMode=false,previousTC=null;let active=0
 document.oninput=e=>{
  if(e.target!==rotTC&&!ecList.contains(e.target))ecList.querySelectorAll('input').forEach(c=>c.checked=false)
  if(e.target===route){rememberDemand();recallDemand(route.selectedIndex);
@@ -835,5 +849,39 @@ document.oninput=e=>{
  }
  calc()
 }
+const lessonNote='Ejercicio académico · Datos iniciales a 140 kVp. Supuestos sin confirmar en el video: cabeza 20 cm, nCTDI₁₀₀ corporal 0,155 mGy/mAs, puerta a 2,30 m y estacionamiento a 2,60 m. Distancias manuales hasta el ocupante, sin sumar otro retiro. Techo: 2,80 − 1,50 + 0,50 = 1,80 m. Se modelan 101 mm de losa como concreto estándar. Muros: 50 cm indicados para bloques huecos, equivalencia pendiente. Inicialmente se acreditan 0 mm en muros y puerta. Las alternativas de plomo y concreto son espesores totales. Piso sin ocupación inferior. El plano ilustrativo no define estos puntos. Revise los valores actuales antes de interpretar cualquier cambio. Sin validación para construcción.'
 load();add(false,'Oficina',3,1,.02)
+const initialTC=JSON.stringify(snapshot())
+function lessonTC(){
+ const p=JSON.parse(initialTC)
+ p.academicBasement=true
+ p.kv='140'
+ p.series[0]=[['Abdomen','Cuerpo','100','50','1.5','250','0.155',''],['Cabeza','Cabeza','35','20','1','350','0.235','']]
+ const places=[['Puerta al pasillo','2.3','0.125'],['Muro del pasillo','2.3','0.2'],['Estacionamiento','2.6','0.025'],['Oficina 1','2.6','1'],['Oficina 2','2.6','1'],['Techo · laboratorio','1.8','1']]
+ p.sites[0]=places.map(([n,d,t],i)=>[null,[n,d,t,'0.02',i===0?'Plomo':'Concreto',i===5?'101':'0']])
+ p.ecuador.points[0]=places.map((_,i)=>['ABCDEF'[i],'ZNC','1','Radiación secundaria de TC'])
+ p.meta[0]='Caso académico · TC'
+ p.meta[1]='Sótano · seis puntos manuales'
+ p.meta[6]='Diapositivas 22 y 23 · ejercicio con supuestos, sin verificación del fabricante'
+ p.meta[7]='NCRP 147 §4.1 y tabla 4.1 · áreas no controladas'
+ return p
+}
+function switchTC(p){
+ restore(p)
+ if(typeof sent!=='undefined')sent.textContent='Proyecto cambiado. Envíe la nueva copia para actualizar Python.'
+}
+openLesson.onclick=()=>{
+ if(upload.files.length){lessonStatus.textContent='El cambio eliminaría la imagen local. Guarde su trabajo y abra el ejercicio en otra pestaña.';return}
+ if(!previousTC)previousTC=JSON.stringify(snapshot())
+ switchTC(lessonTC())
+ backLesson.hidden=false
+ openLesson.hidden=true
+}
+backLesson.onclick=()=>{
+ if(upload.files.length&&!confirm('La imagen local del ejercicio se quitará. ¿Volver al proyecto anterior?'))return
+ switchTC(JSON.parse(previousTC))
+ previousTC=null
+ backLesson.hidden=true
+ openLesson.hidden=false
+}
 </script></html>
