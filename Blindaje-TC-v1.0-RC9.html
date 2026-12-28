@@ -32,7 +32,7 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 #out{border-top:4px solid #0f7c73}#out article:last-child{border:0;margin-bottom:0}#out strong{font-size:20px}
 #out p{margin:7px 0}
 #templates{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#templates p{flex:1;min-width:180px}
-#room{max-height:420px}
+#room{max-height:584px}
 #memory{margin-top:20px}
 @media(max-width:660px){body{margin-top:10px}#hero,section,#project{padding:15px}#hero svg{width:202px}#seriesStats{grid-template-columns:1fr 1fr}#seriesStats span{font-size:16px}nav a{padding:9px 10px}#project h2{width:100%}#project button{font-size:13px;padding:9px}#protocolos article,#puntos article{padding:7px}#protocolos label,#puntos label{width:44%;vertical-align:bottom}input,select{width:100px}#protocolos label input,#puntos label input{width:100%}#out strong{font-size:17px}#out,article{overflow-wrap:anywhere}#templates label{max-width:100%}#templates p{flex-basis:100%}#hero small{letter-spacing:1px}body>button{margin:3px 0}}
 }
@@ -55,16 +55,20 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 <section id=plan>
 <small>GEOMETRÍA · METROS</small><h2>Plano de la sala</h2>
 <p>Elige una barrera y pulsa «Vincular». Los puntos manuales siguen independientes. Pulsa dentro de la sala para situar el isocentro. Origen en la esquina superior izquierda, altura desde el piso.</p>
-<div id=geom></div><div id=turnPanel hidden><h3>Orientación del tomógrafo · DLP</h3><label>Frente hacia A a 0°, B a 90°, C a 180° y D a 270°<input id=rotTC type=range style="width:100%" min=0 max=359 value=0></label> <b id=bearing></b>
+<h3>Distancias al ocupante · metros</h3>
+ <p>Use dimensiones interiores y alturas libres hasta la cara inferior de la losa. Cada espesor vertical incluye la losa y los acabados hasta el piso terminado siguiente. Si midió de piso a piso, reste ese espesor para ingresar la altura libre.</p>
+ <p>Valores iniciales de ejemplo. Sustituya las medidas por las del proyecto. Para puertas y ventanas indique el recorrido normal desde la cara interior de la sala hasta la cara exterior de la abertura.</p>
+ <div id=geom></div><p id=legacyTC role=status></p>
+ <small>NCRP 147 §4.1.2 · Referencias editables de ocupación. Lateral desde la cara exterior, arriba y abajo desde el piso terminado de cada planta. Verifique la ubicación real más próxima.</small><div id=turnPanel hidden><h3>Orientación del tomógrafo · DLP</h3><label>Frente hacia A a 0°, B a 90°, C a 180° y D a 270°<input id=rotTC type=range style="width:100%" min=0 max=359 value=0></label> <b id=bearing></b>
 <p>La flecha señala el frente. Naranja · frontal. Azul · posterior. Verde · gantry. La tabla mide el ángulo desde el plano de exploración. Vincule los puntos para calcular espesores.</p>
 <div><button type="button" onclick="refAngleTC.value=rotTC.value;calc()">Fijar giro como referencia</button> <button type="button" onclick="refAngleTC.value=-1;calc()">Quitar comparación</button><input type=hidden id=refAngleTC value="-1"><p id=compareTextTC></p></div><div id=deltaTC style="overflow:auto"></div><div id=turnTable style="overflow:auto"></div><small>Simulación en planta, limitada a los puntos vinculados de paredes, puerta y ventana. Se excluyen puntos manuales, techo y piso. En −20° y +40° se toma el sector externo. No reduzca el blindaje basándose en la sombra del gantry sin verificación específica. La memoria y el cálculo nominal no cambian. <a href="https://amos3.aapm.org/abstracts/pdf/155-55110-1531640-161130-419053356.pdf#page=21" target="_blank" rel="noopener">Factores de dispersión · diapositiva 21</a></small></div>
-<svg id=room viewBox="0 0 600 404" style="width:100%;background:#f2f7f9;border-radius:14px;cursor:crosshair" aria-label="Planta y corte vertical de la sala"></svg>
+<svg id=room viewBox="0 0 600 584" style="width:100%;background:#f2f7f9;border-radius:14px;cursor:crosshair" aria-label="Planta y corte vertical de la sala"></svg>
 <div id=choices></div>
 <p id=measure></p>
 <button id=linker onclick="linkPoint()">Vincular punto</button>
 <button id=editPoint onclick="linked().scrollIntoView({block:'center'});linked().querySelector('input').focus()">Editar barrera</button>
 <p id=summaryBox></p>
-<small>Modelo rectangular ilustrativo. A–D se evalúan en perpendicular. Puerta en C y ventana en B, con un punto de evaluación alineado con el centro de cada abertura. Techo y piso se evalúan en vertical. El retiro común se mide desde la cara interior hasta el punto protegido e incluye el espesor de la barrera. Comprueba que la trayectoria cruza la abertura real. No se comprueba la cobertura de toda la superficie.</small>
+<small>Modelo rectangular ilustrativo. A–D se evalúan en perpendicular. Puerta en C y ventana en B, con un punto de evaluación alineado con el centro de cada abertura. Techo y piso se evalúan en vertical. Las distancias incluyen el espesor geométrico una sola vez. El blindaje existente se registra aparte. Comprueba que la trayectoria cruza la abertura real. No se comprueba la cobertura de toda la superficie.</small>
 </section>
 <section id=barriers><h2>02　Puntos protegidos</h2>
 <label>Curva común (kVp)<select id=kv><option>120</option><option>140</option></select></label>
@@ -127,7 +131,7 @@ Mapa manual (§ 5.6.2) · K en el punto = Σ lectura (µGy/rotación) × rotacio
 #memory th,#memory td{text-align:left;padding:4px 6px;border-bottom:1px solid #b9ced0}
 #memory th{background:#e6f4f3;color:#075e62}#memory .item,#memory tr{break-inside:avoid}
 #memory .item{border-top:1px solid #a2babb;padding:9px 0}
-#memory svg{max-height:250px}
+#memory svg{max-height:360px}
 @page{size:A4;margin:17mm 17mm 19mm;@bottom-right{content:"Blindaje TC  /  Borrador      " counter(page) " de " counter(pages);font:9pt Arial;color:#375469}}
 @media print{body{margin:0;padding:0;background:white}body>*:not(#memory){display:none!important}#memory{display:block!important;padding:0;print-color-adjust:exact}#memory .page{break-before:page}}
 @media screen and (max-width:650px){#memory{overflow:auto}}
@@ -159,7 +163,8 @@ if(detached)return row
 ;(scan?protocolos:puntos).append(row);calc()}
 const namesPlan=['Pared A','Pared B','Pared C','Pared D','Puerta','Ventana','Techo','Piso']
 let selected=0,distances=[],transformPlan,readyPlan=false
-geom.innerHTML=['Ancho','Fondo','Altura','Isocentro X','Isocentro Y','Isocentro Z','Retiro','Puerta X','Ventana Y'].map((n,i)=>'<label>'+n+'<input type=number step="any" value="'+[6,5,3,3,2.5,1,0.3,1.2,1.5][i]+'"></label>').join('')
+geom.innerHTML=['Ancho','Fondo','Altura libre TC','Isocentro X','Isocentro Y','Isocentro Z','Retiro lateral','Puerta X','Ventana Y','Altura libre inferior','Losa superior + acabados','Losa inferior + acabados','Ocupante arriba','Ocupante abajo','Espesor A','Espesor B','Espesor C','Espesor D','Paso puerta','Paso ventana'].map((n,i)=>'<label>'+n+'<input type=number step="any" value="'+[6,5,3,3,2.5,1,0.3,1.2,1.5,3,0.2,0.2,0.5,1.7,0.15,0.15,0.15,0.15,0.05,0.05][i]+'"></label>').join('')
+geom.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px";
 const fields=[...geom.querySelectorAll('input')]
 function linked(i=selected){return puntos.querySelector('[data-wall="'+i+'"]')}
 function linkPoint(){
@@ -171,22 +176,31 @@ function linkPoint(){
  let note=document.createElement('small');note.textContent=namesPlan[selected]+' · Distancia vinculada al plano. Revise los valores iniciales de T y P.';row.prepend(note)
  calc()
 }
-function drawPlan(){
+let formulasTC=[]
+ function drawPlan(){
  plan.hidden=mapMode
  if(mapMode)return true
- let [w,h,H,x,y,z,r,u,v]=fields.map(f=>f.valueAsNumber)
- readyPlan=fields.every(f=>Number.isFinite(f.valueAsNumber))&&x>0&&x<w&&y>0&&y<h&&z>0&&z<H&&r>=0&&u>0&&u<w&&v>0&&v<h
+ let [w,h,H,x,y,z,r,u,v,low,topSlab,bottomSlab,up,down,...walls]=fields.map(f=>f.valueAsNumber)
+ const [ra,rb,rc,rd,rp,rv]=walls.map(t=>r+t)
+ readyPlan=fields.every(f=>Number.isFinite(f.valueAsNumber))&&x>0&&x<w&&y>0&&y<h&&z>0&&z<H&&r>=0&&u>0&&u<w&&v>0&&v<h&&topSlab>0&&bottomSlab>0&&up>=0&&down>=0&&low>down&&walls.every(n=>n>=0)
+ if(readyPlan&&legacyTC.textContent)legacyTC.textContent='Revise las medidas recuperadas y las nuevas distancias antes de guardar.'
  linker.disabled=!readyPlan||!!linked();editPoint.disabled=!linked()
  summaryBox.textContent=''
  if(!readyPlan){
- room.innerHTML='';measure.textContent='Revise dimensiones, retiro y posiciones. El isocentro debe quedar dentro de la sala y las aberturas dentro de sus paredes.'
+ distances=[];formulasTC=[];room.innerHTML='';measure.textContent='Complete medidas y espesores. Ambas losas deben ser positivas y la altura libre inferior debe superar la altura del ocupante inferior. El isocentro debe quedar dentro de la sala y las aberturas dentro de sus paredes.'
  for(let el of puntos.querySelectorAll('[data-wall]'))el.querySelectorAll('input')[1].value=''
  return !linkedAny()
  }
- distances=[y+r,w-x+r,h-y+r,x+r,Math.hypot(x-u,h+r-y),Math.hypot(w+r-x,y-v),H-z+r,z+r]
+ distances=[y+ra,w-x+rb,h-y+rc,x+rd,Math.hypot(x-u,h+rp-y),Math.hypot(w+rv-x,y-v),H+topSlab-z+up,z+bottomSlab+low-down]
+ const side=i=>walls[i]+' + '+r
+ formulasTC=[y+' + '+side(0),w+' − '+x+' + '+side(1),h+' − '+y+' + '+side(2),x+' + '+side(3),
+ '√[('+x+' − '+u+')² + ('+h+' − '+y+' + '+side(4)+')²]',
+ '√[('+w+' − '+x+' + '+side(5)+')² + ('+y+' − '+v+')²]',
+ H+' + '+topSlab+' − '+z+' + '+up,z+' + '+bottomSlab+' + '+low+' − '+down]
+ .map((v,i)=>'d = '+v+' = '+distances[i].toFixed(4)+' m')
  for(let i=0;i<8;i++)if(linked(i))linked(i).querySelectorAll('input')[1].value=distances[i]
  choices.innerHTML=namesPlan.map((n,i)=>'<button style="margin:3px;background:'+(selected===i?'#075e62':'#e6eff2;color:#12334a')+'" onclick="selected='+i+';calc()">'+n+(linked(i)?' ✓':'')+'</button>').join('')
- let k=Math.min(480/(w+2*r),220/(h+2*r)),a=300-w*k/2,b=151-h*k/2,W=w*k,F=h*k,X=a+x*k,Y=b+y*k,U=a+u*k,V=b+v*k,R=r*k
+ let margin=r+Math.max(...walls),k=Math.min(480/(w+2*margin),220/(h+2*margin)),a=300-w*k/2,b=151-h*k/2,W=w*k,F=h*k,X=a+x*k,Y=b+y*k,U=a+u*k,V=b+v*k,R=r*k
  transformPlan={a,b,k,W,F}
  let line=(p,q,l,m,c,t=5)=>'<line x1="'+p+'" y1="'+q+'" x2="'+l+'" y2="'+m+'" stroke="'+c+'" stroke-width="'+t+'"/>'
  let label=(p,q,s)=>'<text x="'+p+'" y="'+q+'" fill="#12334a" font-size="16" text-anchor="middle">'+s+'</text>'
@@ -196,13 +210,19 @@ function drawPlan(){
  ;[[a,b,a+W,b],[a+W,b,a+W,b+F],[a,b+F,a+W,b+F],[a,b,a,b+F],[U-11,b+F,U+11,b+F],[a+W,V-11,a+W,V+11]].forEach((l,i)=>svg+='<g data-i="'+i+'">'+line(...l,i>=4&&i!==selected?'#09a599':c(i),i>=4?10:6)+line(...l,'transparent',18)+'</g>')
  svg+=label(300,22,'A')+label(570,156,'B')+label(300,286,'C')+label(30,156,'D')
  if(selected<6){
- let [p,q]=[[X,b-R],[a+W+R,Y],[X,b+F+R],[a-R,Y],[U,b+F+R],[a+W+R,V]][selected]
+ let [p,q]=[[X,b-ra*k],[a+W+rb*k,Y],[X,b+F+rc*k],[a-rd*k,Y],[U,b+F+rp*k],[a+W+rv*k,V]][selected]
  svg+=line(X,Y,p,q,'#d4591c',2)+dot(p,q,'#d4591c')
  }
- let j=90/(H+2*r),top=305+j*r,base=395-j*r,Z=base-z*j
- room.innerHTML=svg+dot(X,Y,'#00857d')+line(160,top,440,top,c(6))+line(160,base,440,base,c(7))+label(90,top+5,'Techo')+label(90,base+5,'Piso')+(selected>5?line(300,Z,300,selected===6?305:395,'#d4591c',3):'')+dot(300,Z,'#00857d')
- measure.textContent=namesPlan[selected]+' · '+distances[selected].toFixed(4)+' m al punto protegido'
- linker.textContent=linked()?'Punto vinculado':'Vincular '+namesPlan[selected]
+ let j=233/(H+topSlab+bottomSlab+low+Math.max(up,1.85)),bottom=557,base=bottom-(low+bottomSlab)*j,top=base-H*j,Z=base-z*j
+ const upper=top-topSlab*j,pu=upper-up*j,pd=bottom-down*j
+ const slab=(p,q)=>'<rect x="177" y="'+p+'" width="246" height="'+(q-p)+'" fill="#b6c9d5"/>'
+ function occupant(floor,target){
+ const ink='#35566b',m=Math.min(j,(floor-305)/1.85),cx=348
+ return '<circle cx="348" cy="'+(floor-1.59*m)+'" r="'+(.14*m)+'" fill="'+ink+'"/>'+line(cx,floor-1.45*m,cx,floor-.78*m,ink,4)+[-1,1].map(i=>line(cx,floor-.78*m,cx+i*m*.18,floor,ink,3)+line(cx,floor-1.3*m,cx+i*m*.25,floor-.87*m,ink,3)).join('')+line(300,target,370,target,'#ad5315',1)+dot(300,target,'#d4591c')
+ }
+ room.innerHTML=svg+dot(X,Y,'#00857d')+slab(upper,top)+slab(base,base+bottomSlab*j)+line(177,upper,423,upper,c(6),2)+line(177,base,423,base,c(7),2)+line(177,bottom,423,bottom,'#23465a',2)+label(87,upper+5,'Piso superior')+label(87,base+5,'Piso TC')+label(87,bottom+5,'Piso inferior')+occupant(upper,pu)+occupant(bottom,pd)+label(501,pu+5,'+'+up+' m')+label(501,pd+5,'+'+down+' m')+(selected>5?line(300,Z,300,selected===6?pu:pd,'#d4591c',3):'')+dot(300,Z,'#00857d')
+ measure.textContent=namesPlan[selected]+' · '+formulasTC[selected]
+  linker.textContent=linked()?'Punto vinculado':'Vincular '+namesPlan[selected]
  return true
 }
 function linkedAny(){return puntos.querySelector('[data-wall]')}
@@ -244,7 +264,7 @@ function report(rows,K,C){
  html+='<h2 class="page">3. Puntos protegidos</h2>'
  if(!mapMode&&linkedAny()){
  let [w,h,H,x,y,z,r,u,v]=fields.map(f=>f.value)
- html+='<p>Sala de '+w+' × '+h+' × '+H+' m. Isocentro (X, Y, Z) = ('+[x,y,z].join(', ')+') m. Retiro de '+r+' m desde la cara interior.</p>'+room.outerHTML.replace('id="room"','')+'<p>Planta y corte vertical. El punto verde indica el isocentro. La línea naranja indica la dirección seleccionada ('+namesPlan[selected]+'). Puerta en C, X = '+u+' m. Ventana en B, Y = '+v+' m. Los puntos manuales se registran aparte.</p>'
+ html+='<p>Sala de '+w+' × '+h+' × '+H+' m. Isocentro (X, Y, Z) = ('+[x,y,z].join(', ')+') m. NCRP 147 §4.1.2. Retiro lateral desde la cara exterior = '+r+' m. Altura libre inferior = '+fields[9].value+' m. Losas con acabados (superior / inferior) = '+fields[10].value+' / '+fields[11].value+' m. Alturas de ocupación (arriba / abajo) = '+fields[12].value+' / '+fields[13].value+' m.</p>'+room.outerHTML.replace('id="room"','')+'<p>Planta y corte vertical. El punto verde indica el isocentro. La línea naranja indica la dirección seleccionada ('+namesPlan[selected]+'). Puerta en C, X = '+u+' m. Ventana en B, Y = '+v+' m. Los puntos manuales se registran aparte.</p>'
  }else html+='<p>Ubicaciones manuales sin vinculación al plano.</p>'
  const thick=(n,max)=>n>max?'Fuera de curva':fmt(n)
  html+=table(['Punto','d (m)','T','P (mGy/sem)','Pb (mm)','Concreto (mm)'],rows.map(([n,D,B,pb,con],j)=>{
@@ -255,7 +275,7 @@ function report(rows,K,C){
  rows.forEach(([n,D,B,pb,con,tr,res,ratio,i,x],j)=>{
  let row=pts[j],[,d,t,p]=val(row),wall=row.dataset.wall
  let substitution=mapMode?series.map(([,rot,ref,clin],l)=>row.querySelectorAll('.readings input')[l].value+' × '+rot+' × ('+clin+' / '+ref+') / 1000').join(' + '):fmt(K)+' / '+fmt(+d)+'²'
- html+='<div class="item"><b>'+esc(n)+(wall===undefined?' · Punto manual':namesPlan[wall]===n?'':' · '+namesPlan[wall])+'</b><br>K = '+esc(substitution)+' = '+fmt(D)+' mGy/sem<br>B = mín(1, '+p+' / ('+t+' × '+fmt(D)+')) = '+fmt(B)+C.map(([a,b,g],idx)=>'<br>'+(idx?'Concreto':'Pb')+' · ln[(B<sup>−'+g+'</sup> + '+b+'/'+a+') / (1 + '+b+'/'+a+')] / ('+a+' × '+g+')').join('')+'<br>Espesor total (mm) · Pb '+thick(pb,3)+' / Concreto '+thick(con,300)+'<br>Existente · '+x+' mm de '+(i?'concreto':'plomo')+'. Kerma ponderado = '+fmt(D)+' × '+t+' × '+fmt(tr)+' = '+fmt(res)+' mGy/sem. '+(ratio>1?'Supera P.':'Dentro de P.')+'</div>'
+ html+='<div class="item"><b>'+esc(n)+(wall===undefined?' · Punto manual':namesPlan[wall]===n?'':' · '+namesPlan[wall])+'</b>'+(wall===undefined?'':'<br>'+formulasTC[wall])+'<br>K = '+esc(substitution)+' = '+fmt(D)+' mGy/sem<br>B = mín(1, '+p+' / ('+t+' × '+fmt(D)+')) = '+fmt(B)+C.map(([a,b,g],idx)=>'<br>'+(idx?'Concreto':'Pb')+' · ln[(B<sup>−'+g+'</sup> + '+b+'/'+a+') / (1 + '+b+'/'+a+')] / ('+a+' × '+g+')').join('')+'<br>Espesor total (mm) · Pb '+thick(pb,3)+' / Concreto '+thick(con,300)+'<br>Existente · '+x+' mm de '+(i?'concreto':'plomo')+'. Kerma ponderado = '+fmt(D)+' × '+t+' × '+fmt(tr)+' = '+fmt(res)+' mGy/sem. '+(ratio>1?'Supera P.':'Dentro de P.')+'</div>'
  })
  let over=rows.filter(r=>r[7]>1).length
  html+='<div class="item"><h2>5. Conclusión y revisión</h2><p>Total de puntos evaluados · '+rows.length+'. Superan P con el espesor registrado · '+over+'. Dentro de P · '+(rows.length-over)+'. El valor cero de espesor representa ausencia de blindaje en el modelo.</p><p>Verificar carga, materiales, ocupación, geometría, juntas, penetraciones y normativa aplicable. Esta estimación no certifica el diseño ni autoriza obras. Se requiere revisión independiente.</p><br>____________________________________<br>'+esc(data[5]||'Responsable de la revisión')+' · Firma y fecha</div>'
@@ -486,7 +506,9 @@ function restore(p){
  check((p.series[2]===null)===(p.sites[1]===null))
  let orig=[ct,mapMode],newSets=[],newPts=[]
  let g=geom.cloneNode(true),meta=metaFields.cloneNode(true)
- fill(g,p.geom);fill(meta,p.meta)
+ const legacy=Array.isArray(p.geom)&&p.geom.length===9
+ const geometry=legacy?[...p.geom.slice(0,6),'0.3',...p.geom.slice(7),'','','','0.5','1.7','','','','','','']:p.geom
+ fill(g,geometry);fill(meta,p.meta)
  try{
  for(let i=0;i<3;i++){
  ct=i===0;mapMode=i===2
@@ -523,7 +545,7 @@ function restore(p){
  fill(ecData.cloneNode(true),ec.data)
  newPts.forEach((group,j)=>{if(group){check(ec.points[j].length===group.length);group.forEach((r,i)=>fill(ecPoint(r),ec.points[j][i]))}})
  }
- check(p.rotation===undefined||Number.isInteger(p.rotation)&&p.rotation>=0&&p.rotation<360);refAngleTC.value=Number.isInteger(p.referenceAngle)&&p.referenceAngle>=0&&p.referenceAngle<360?p.referenceAngle:-1;rotTC.value=p.rotation??0;libraryTC=restored;recordStatus.textContent="";recordFields.querySelectorAll("input").forEach(e=>e.value="");fill(brick,brickVals);fill(mortar,mortarVals);fill(ecData,ec?ec.data:ecNames.map(()=>''));designOn.checked=config[0];fill(specs,config.slice(1));scenarios=projected;recallDemand(p.active);sets=newSets;points=newPts;selected=p.selected;kv.value=p.kv;fill(geom,p.geom);fill(metaFields,p.meta)
+ check(p.rotation===undefined||Number.isInteger(p.rotation)&&p.rotation>=0&&p.rotation<360);refAngleTC.value=Number.isInteger(p.referenceAngle)&&p.referenceAngle>=0&&p.referenceAngle<360?p.referenceAngle:-1;rotTC.value=p.rotation??0;libraryTC=restored;recordStatus.textContent="";recordFields.querySelectorAll("input").forEach(e=>e.value="");fill(brick,brickVals);fill(mortar,mortarVals);fill(ecData,ec?ec.data:ecNames.map(()=>''));designOn.checked=config[0];fill(specs,config.slice(1));scenarios=projected;recallDemand(p.active);sets=newSets;points=newPts;selected=p.selected;kv.value=p.kv;fill(geom,geometry);legacyTC.textContent=legacy?'Plano anterior. El retiro común antiguo ('+p.geom[6]+' m) incluía la barrera. Confirme la altura libre TC y complete los campos vacíos antes de recalcular puntos vinculados.':'';fill(metaFields,p.meta)
  active=p.active;route.selectedIndex=active;ct=active===0;mapMode=active===2
  protocolos.replaceChildren(...sets[active]);puntos.replaceChildren(...points[+mapMode])
  guide.hidden=!ct;dlp.hidden=ct;normal.hidden=mapMode;mapguide.hidden=!mapMode
@@ -657,8 +679,9 @@ function orient(rows,C){
  if(active!==1||!readyPlan)return
  const deg=+rotTC.value
  bearing.textContent=deg+'°'
- let [w,h,H,x,y,z,r,u,v]=fields.map(f=>f.valueAsNumber)
- const dirs=[[0,-y-r],[w-x+r,0],[0,h-y+r],[-x-r,0],[u-x,h-y+r],[w-x+r,v-y]]
+ let [w,h,H,x,y,z,r,u,v,low,topSlab,bottomSlab,up,down,...walls]=fields.map(f=>f.valueAsNumber)
+ const [ra,rb,rc,rd,rp,rv]=walls.map(t=>r+t)
+ const dirs=[[0,-y-ra],[w-x+rb,0],[0,h-y+rc],[-x-rd,0],[u-x,h-y+rp],[w-x+rv,v-y]]
  const colors=['#c45c1b','#2369b4','#08776c']
  const {a,b,k}=transformPlan
  const X=a+x*k,Y=b+y*k
