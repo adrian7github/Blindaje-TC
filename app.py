@@ -177,3 +177,13 @@ with review:
         st.write(
             "La geometría vinculada se coteja con el plano. Los anexos de demanda, incertidumbre, materiales adicionales y la memoria se gestionan en el HTML. No se certifica cumplimiento normativo."
         )
+
+    if p["active"] == 1:
+        from sensibilidad import comparar
+        st.subheader("DLP · Sensibilidad a los factores de dispersión")
+        st.write("Factores a 1 m en µGy por mGy·cm. NCRP 147 usa 0,09 para cabeza y 0,36 para cuerpo. Se exploran los extremos BIR con 0,14 para cabeza y 0,30 o 0,36 para cuerpo.")
+        st.caption("Comparación parcial con curvas NCRP comunes. Sin asignación angular ni correcciones por gantry. No constituye un diseño BIR completo ni un intervalo de confianza. El porcentaje compara el kerma con NCRP.")
+        datos = comparar(p, factor / 100)
+        st.table([{"Punto": x["punto"], "Escenario": x["escenario"], "K (mGy/sem)": mostrar(x["K"]), "Δ K (%)": round(x["delta_porcentaje"], 2), "B": mostrar(x["B"]), "Pb (mm)": mostrar(x["Pb_mm"]), "Concreto (mm)": mostrar(x["concreto_mm"])} for x in datos])
+        st.download_button("Descargar sensibilidad DLP", json.dumps({"kVp":p["kv"],"carga_porcentaje":factor,"resultados":datos},ensure_ascii=False,indent=2).encode(), "sensibilidad-DLP.json","application/json")
+        st.markdown("[OIEA · Diagnostic Radiology Physics, capítulo 24](https://www.proteccionradiologica.cl/wp-content/uploads/2016/08/5-Pub1564-Libro-handbook-Fisica-para-imagenes-radiologicas.pdf#page=683)")
