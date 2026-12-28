@@ -57,7 +57,14 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 <img id=preview hidden style="width:100%;max-height:65vh;object-fit:contain" alt="Referencia visual sin extracción automática">
 </div><div id=normal><p id=guide>Una fila por serie helicoidal. Incluya todas las fases. Use mAs reales por rotación, sin dividirlos previamente por el pitch. Introduzca el CTDI₁₀₀ periférico normalizado del equipo para la tensión seleccionada y el fantoma correspondiente (16 cm cabeza o 32 cm cuerpo). No use CTDIvol. Si dispone de mGy por 100 mAs, divida el valor entre 100.</p>
 <p id=dlp hidden>Use el DLP medio total por examen (mGy·cm), incluidas todas las fases una sola vez. Verifique la referencia de 16 cm para cabeza y 32 cm para cuerpo.
-</p><small>Las cargas de los dos ejemplos son distintas. Al alternar entre CTDI y DLP se conservan las barreras y se calcula solo la carga activa.</small></div><div id=templates><label>Biblioteca de protocolos<select id=libraryList style="width:205px"></select></label><button onclick="useTemplate()">Añadir plantilla</button><p>Plantillas sin parámetros de exposición. Verifique el fantoma de referencia y complete los datos locales.</p></div><div id=protocolos></div><button onclick="add(true)">+ Protocolo</button></section>
+</p><small>Las cargas de los dos ejemplos son distintas. Al alternar entre CTDI y DLP se conservan las barreras y se calcula solo la carga activa.</small></div><div id=templates><label>Biblioteca de protocolos<select id=libraryList style="width:205px"></select></label><button onclick="useTemplate()">Añadir plantilla</button><p>Plantillas sin parámetros de exposición. Verifique el fantoma de referencia y complete los datos locales.</p></div><div id=protocolos></div>
+ <section hidden id="lessonPanel" style="border:1px solid #91c6c4;background:#f4faf9;padding:16px;border-radius:12px">
+ <small>PRÁCTICA · SENSIBILIDAD</small>
+ <h3>¿Cuánto cambia el blindaje?</h3>
+ <p>Edite los dos campos resaltados en los protocolos. La referencia usa 0,155 mGy/mAs en abdomen y 20 cm en cabeza. Ambos son supuestos. Los demás datos actuales se mantienen iguales en las dos columnas.</p>
+ <button type="button" id="resetPair">Restablecer solo los dos supuestos</button>
+ <p id="lessonHint" role="status"></p><div id="pairData" style="overflow:auto"></div>
+ </section><button onclick="add(true)">+ Protocolo</button></section>
 <section id=plan>
 <small>GEOMETRÍA · METROS</small><h2>Plano de la sala</h2>
 <p>Elige una barrera y pulsa «Vincular». Los puntos manuales siguen independientes. Pulsa dentro de la sala para situar el isocentro. Origen en la esquina superior izquierda, altura desde el piso.</p>
@@ -305,7 +312,14 @@ function report(rows,K,C){
  })
  let over=rows.filter(r=>r[7]>1).length
  html+='<div class="item"><h2>5. Conclusión y revisión</h2><p>Total de puntos evaluados · '+rows.length+'. Superan P con el espesor registrado · '+over+'. Dentro de P · '+(rows.length-over)+'. El valor cero de espesor representa ausencia de blindaje en el modelo.</p><p>Verificar carga, materiales, ocupación, geometría, juntas, penetraciones y normativa aplicable. Esta estimación no certifica el diseño ni autoriza obras. Se requiere revisión independiente.</p><br>____________________________________<br>'+esc(data[5]||'Responsable de la revisión')+' · Firma y fecha</div>'
- memory.innerHTML=html;if(ct&&compared.textContent){let comparison=compared.cloneNode(true);comparison.removeAttribute("id");let title=document.createElement("h2");title.className="page";title.textContent="Anexo · Comparación con DLP por serie";memory.append(title);for(let row of protocolos.children){let line=document.createElement("p"),v=vals(row);line.textContent=v[0]+" · "+v[2]+" series/sem × "+v[7]+" mGy·cm/serie";memory.append(line)}memory.append(comparison)}
+ memory.innerHTML=html
+ if(!lessonPanel.hidden&&pairData.childElementCount){
+ const title=document.createElement('h2');title.className='page';title.textContent='Anexo · Sensibilidad de los dos supuestos'
+ const note=document.createElement('p');note.textContent='Se mantienen los demás datos actuales en ambos cálculos. Ejercicio académico.'
+ const copy=pairData.cloneNode(true);copy.removeAttribute('id');copy.style.overflow='visible'
+ memory.append(title,note,copy)
+ }
+ if(ct&&compared.textContent){let comparison=compared.cloneNode(true);comparison.removeAttribute("id");let title=document.createElement("h2");title.className="page";title.textContent="Anexo · Comparación con DLP por serie";memory.append(title);for(let row of protocolos.children){let line=document.createElement("p"),v=vals(row);line.textContent=v[0]+" · "+v[2]+" series/sem × "+v[7]+" mGy·cm/serie";memory.append(line)}memory.append(comparison)}
 }
 
 function thickness(B,[u,v,g]){return Math.log1p(Math.expm1(-g*Math.log(B))/(1+v/u))/(u*g)}
@@ -758,6 +772,64 @@ function orient(rows,C){
  })
  turnTable.append(table)
 }
+function studyPair(series,sites,C){
+ const [, ,ns,len,pitch,mas,index]=series[0]
+ const [, ,nh,length,ph,mh,ih]=series[1]
+ const body=v=>loadCT(ns,false,len,pitch,mas,v)
+ const head=v=>loadCT(nh,true,v,ph,mh,ih)
+ const ref=[body(.155),head(20)],now=[body(index),head(length)]
+ const sum=a=>a[0]+a[1]
+ const K=sum(ref),actual=sum(now)
+ if(![K,actual].every(v=>Number.isFinite(v)&&v>0))return null
+ const changes=sites.map(([name,d,t,p])=>{
+ const mm=(k,i)=>thickness(Math.min(1,p/((k/d**2)*t)),C[i])
+ return [name,...[0,1].map(i=>[mm(K,i),mm(actual,i)])]
+ })
+ return {ref,now,K,actual,changes}
+}
+function updatePair(valid,C){
+ lessonPanel.hidden=!(lessonMode&&ct)
+ pairData.replaceChildren()
+ for(const el of protocolos.querySelectorAll('[data-lesson]')){
+ el.style.removeProperty('outline');el.removeAttribute('data-lesson')
+ }
+ if(lessonPanel.hidden)return
+ const rows=[...protocolos.children],series=rows.map(vals)
+ const ok=kv.value==='140'&&series.length===2&&series[0][1]==='Cuerpo'&&series[1][1]==='Cabeza'
+ resetPair.disabled=!ok
+ if(!ok){lessonHint.textContent='La comparación requiere 140 kVp y dos series en este orden, cuerpo y cabeza.';return}
+ const controls=[rows[0].querySelectorAll('input,select')[6],rows[1].querySelectorAll('input,select')[3]]
+ for(const el of controls){el.style.outline='3px solid #db8a18';el.dataset.lesson='1'}
+ resetPair.onclick=()=>{controls[0].value='0.155';controls[1].value='20';controls[1].dispatchEvent(new Event('input',{bubbles:true}))}
+ const study=valid&&studyPair(series,[...puntos.children].map(vals),C)
+ if(!study){lessonHint.textContent='Complete los protocolos y puntos para comparar.';return}
+ lessonHint.textContent=''
+ const {ref,now,K,actual,changes}=study
+ function para(txt){const p=document.createElement('p');p.textContent=txt;pairData.append(p)}
+ function grid(columns,lines){
+ const table=document.createElement('table')
+ table.style.cssText='width:100%;font-size:0.92em;border-collapse:collapse'
+ for(const [i,values] of [columns,...lines].entries()){
+ const row=table.insertRow()
+ for(const [j,v] of values.entries()){
+ const cell=document.createElement(i?'td':'th')
+ cell.textContent=v
+ cell.style.cssText='padding:7px;border-bottom:1px solid #b6d5d2;text-align:'+(j?'right':'left')
+ row.append(cell)
+ }}
+ pairData.append(table)
+ }
+ const delta=(v,n)=> (v>0?'+':'')+v.toFixed(n)
+ para('Referencia → actual · nCTDI₁₀₀ corporal 0,155 → '+controls[0].value+' mGy/mAs · longitud de cabeza 20 → '+controls[1].value+' cm.')
+ para('Kerma semanal a 1 m · '+K.toFixed(5)+' → '+actual.toFixed(5)+' mGy/sem ('+delta(100*(actual/K-1),2)+' %). Caso inicial completo · 43,93175 mGy/sem.')
+ grid(['Aporte (mGy/sem)', 'Referencia','Actual','Diferencia'],now.map((v,i)=>[series[i][0],ref[i].toFixed(5),v.toFixed(5),delta(v-ref[i],5)]))
+ para('Espesores totales en mm · Δ = actual menos referencia. Se resta antes del redondeo.')
+ grid(['Barrera','Pb ref.','Pb actual','Δ Pb','Concreto ref.','Concreto actual','Δ concreto'],changes.map(([name,...pairs])=>[name,...pairs.flatMap(([a,b],i)=>{
+ const limit=i?300:3,n=i?2:3
+ const show=x=>Number.isFinite(x)&&x<=limit?x.toFixed(n):'Fuera de curva'
+ return [show(a),show(b),Number.isFinite(a+b)&&Math.max(a,b)<=limit?delta(b-a,n):'—']
+ })]))
+}
 function calc(){displayTC();
 let geoOK=drawPlan()
 warn.hidden=kv.value==="120"||(lessonMode&&ct)
@@ -813,7 +885,7 @@ if(valid&&!mapMode&&linked()){
  let [n,d,B,pb,con]=results[[...puntos.children].indexOf(linked())]
  summaryBox.textContent=n+' · '+d.toPrecision(5)+' mGy/sem · '+(pb>3?'Pb fuera de curva':pb.toFixed(4)+' mm Pb')+' / '+(con>300?'Concreto fuera de curva':con.toFixed(2)+' mm concreto')
 }
-compareRows(valid?results:[],K,C);memory.textContent='Cálculo incompleto. Revise los parámetros antes de emitir la memoria.';if(valid)report(results,K,C);forecast(valid?results:[],C);pdf.disabled=!valid;evaluateDesign(valid?results:[],C);out.textContent=''
+updatePair(valid,C);compareRows(valid?results:[],K,C);memory.textContent='Cálculo incompleto. Revise los parámetros antes de emitir la memoria.';if(valid)report(results,K,C);forecast(valid?results:[],C);pdf.disabled=!valid;evaluateDesign(valid?results:[],C);out.textContent=''
 ecReport(valid?results:[]);updateStats(valid?results:[]);orient(valid?results:[],C)
 if(projectOn.checked&&!scenarioView.childElementCount)pdf.disabled=true
 if(pdf.disabled&&valid)memory.textContent='Corrija o desactive el anexo incompleto antes de generar la memoria.'
