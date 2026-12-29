@@ -76,15 +76,15 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
  #eqTC label{display:none}}
  </style>
  <header id=hero><h1>CALC-TC</h1>
- <p>Elige un método de cálculo y completa los datos de tu sala.</p></header>
+ </header>
  <div id=chooser>
  <details><summary>Guía para elegir la ruta</summary>
  <p><b>A · CTDI₁₀₀</b> para series helicoidales con índice periférico normalizado, longitud, pitch y mAs reales por rotación.</p>
  <p><b>B · DLP</b> si conoce el producto dosis-longitud total por examen. Incluya las fases una sola vez.</p>
- <p><b>C · Mapa del fabricante</b> si conoce el kerma por rotación en cada punto. La lectura ya corresponde a esa ubicación.</p>
+ <p><b>C · Mapa de radiación dispersa</b> si conoce el kerma por rotación en cada punto. La lectura ya corresponde a esa ubicación.</p>
  <p>Las rutas A y B comparten las barreras. La ruta C conserva sus propios puntos. Los datos iniciales son ejemplos académicos.</p></details>
  <details id=identityTC><summary>Identificación de la memoria (opcional)</summary><div id=metaFields></div></details>
- <label>Modelo de cálculo<select id=route><option>A · CTDI₁₀₀ periférico</option><option>B · DLP por examen</option><option>C · Mapa del fabricante</option></select></label>
+ <label>Modelo de cálculo<select id=route><option>A · CTDI₁₀₀ periférico</option><option>B · DLP por examen</option><option>C · Mapa de radiación dispersa</option></select></label>
  <fieldset id=modes><legend>Modalidad de cálculo</legend>
  <label><input type=radio name=modeTC value=single checked>Barrera individual</label>
  <label><input type=radio name=modeTC value=batch>Varias barreras (lote)</label>
@@ -102,15 +102,15 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 <aside>Ejercicio de cálculo. Sin validación para obra o licenciamiento. Las cargas iniciales de CTDI y DLP proceden de NCRP 147. El mapa usa datos ficticios, sin relación con el hospital.</aside>
 <section id=project><h2>Proyecto local</h2>
  <div style="background:#e7f5f3;padding:14px;border-radius:12px;margin-bottom:12px">
- <b>Práctica de clase · TC en sótano</b>
- <p>140 kVp · 100 exploraciones de abdomen y 35 de cabeza por semana. Carga seis barreras en la ruta CTDI₁₀₀. Revisa los supuestos y pulsa Calcular. Guarde su proyecto antes de cambiar. La copia de retorno dura hasta cerrar o recargar esta página.</p>
- <button type="button" id="openLesson">Cargar caso académico</button>
+ <b>Caso académico incluido · TC en sótano</b>
+ <p>140 kVp · 100 exploraciones de abdomen y 35 de cabeza por semana · 6 barreras. Sin archivo externo.</p>
+ <button type="button" id="openLesson">Usar caso académico</button>
  <button type="button" id="backLesson" hidden>Volver al proyecto anterior</button>
  <p id="lessonStatus" role="status"></p></div><button onclick="saveProject()">Guardar proyecto JSON</button> <button onclick="importFile.click()">Abrir proyecto</button><input id=importFile type=file accept=".json" hidden><p id=msg>Guarde antes de cerrar. Se incluyen las lecturas del mapa y se omite la imagen de referencia.</p><details><summary>Auditoría matemática</summary><p id=auditBox></p><button onclick="audit()">Repetir pruebas</button></details></section><section id=workload><h2>1. Carga semanal</h2>
 <div id=mapguide hidden>
 <aside>Ejemplo ficticio. Use solo mapas de kerma en aire sin blindaje, en µGy por rotación. No introduzca µSv, tasas ni valores por examen. Compruebe modelo, fantoma, filtro, plano, orientación y colimación total idénticos. Se admite ajuste lineal por mAs solo si está justificado para ese equipo.</aside>
-<p>El plano automático se desactiva en este método. Lea el valor directamente en cada punto ocupado. La distancia identifica el punto y no vuelve a dividir el kerma por d². Para cambiar de ubicación, actualice las lecturas. Cada fila corresponde a un mapa y a una técnica clínica.</p>
-<label>Imagen de consulta local (opcional)<input type=file id=upload accept="image/png,image/jpeg" style="width:200px"></label>
+<p>La imagen sirve de guía visual. Introduce cada lectura a mano. Si cambias de ubicación, actualiza el valor. La distancia ya está considerada en el mapa.</p>
+<label>Mapa en PNG o JPG (opcional, solo consulta)<input type=file id=upload accept="image/png,image/jpeg" style="width:200px"></label>
 <img id=preview hidden style="width:100%;max-height:65vh;object-fit:contain" alt="Referencia visual sin extracción automática">
 </div><div id=normal><p id=guide>Una fila por serie helicoidal. Incluya todas las fases. Use mAs reales por rotación, sin dividirlos previamente por el pitch. Introduzca el CTDI₁₀₀ periférico normalizado del equipo para la tensión seleccionada y el fantoma correspondiente (16 cm cabeza o 32 cm cuerpo). No use CTDIvol. Si dispone de mGy por 100 mAs, divida el valor entre 100.</p>
 <p id=dlp hidden>Use el DLP medio total por examen (mGy·cm), incluidas todas las fases una sola vez. Verifique la referencia de 16 cm para cabeza y 32 cm para cuerpo.
@@ -299,7 +299,7 @@ body [hidden]{display:none!important}
  @media(max-width:800px){
  #tcDesk,#chooser,body.equivTC #eqTC{display:flex;flex-direction:column;gap:12px;align-items:stretch}
  #tcInputs,#eqInputs{order:-1}
- #tcIntro>p:first-of-type{display:none}.mobileHint{display:block}
+ #tcIntro>p:first-of-type{display:block}
  #tcResults #reviewTC{order:-1}
  }
 }
@@ -1277,7 +1277,7 @@ function simpleView(){
  const foundations=[...document.querySelectorAll('body > details')].find(d=>d.firstElementChild.textContent.startsWith('Fundamentos'))
  if(foundations)extra.append(foundations)
  const old=document.querySelector('body > aside')
- if(old)old.textContent='Ejemplo académico editable. Verifique los datos antes de usar los resultados.'
+ if(old)old.hidden=true
  const memoButton=documento.nextElementSibling
  const toolsBox=fold('Memoria completa y PDF',[documento,memoButton,pdf,pdf.nextElementSibling],memory)
  toolsBox.id='reportTools'
@@ -1294,10 +1294,10 @@ function simpleView(){
  desk.id='tcDesk';left.id='tcResults';right.id='tcInputs';intro.id='tcIntro'
  help.before(desk);desk.append(left,right)
  const example=project.querySelector('div')
- const caseTC=fold('Caso académico · Tomógrafo en sótano',[example],desk)
+ const caseTC=document.createElement('div');caseTC.append(example)
  caseTC.id='classExample'
  project.querySelector('h2').textContent='Guardar o recuperar datos'
- project.querySelector('#msg').textContent='Guarda un archivo JSON para continuar otro día. Para recuperarlo, elige Abrir proyecto. La imagen del mapa se carga por separado.'
+ project.querySelector('#msg').textContent='Para continuar otro día, guarda el proyecto y abre el archivo .json generado por CALC-TC. La imagen del mapa se carga por separado.'
  fileBox.querySelector('summary').textContent='Guardar o abrir un proyecto (JSON)'
  const workloadText=document.createElement('p')
  workloadText.id='workloadText';protocolos.before(workloadText)
@@ -1307,9 +1307,8 @@ function simpleView(){
   const span=row.querySelector('span:has(.zoneDesc)')
   if(span)span.classList.add('zoneChoice')
  }}
- intro.innerHTML='<h2>Resultados</h2><p>Completa los datos de la derecha y pulsa <b>Calcular</b>.</p>'
- const mobileHint=document.createElement('p');mobileHint.className='mobileHint';mobileHint.textContent='Completa los datos y pulsa Calcular para ver los resultados.'
- intro.append(mobileHint,methodText)
+ intro.innerHTML='<h2>Datos del método</h2>'
+ intro.append(methodText)
  left.append(intro,reviewTC,toolsBox,caseTC,fileBox,help)
  right.append(workload,geo,barriers,run,msg)
  const dlpFields=document.createElement('div')
@@ -1345,8 +1344,8 @@ function simpleView(){
    geo.hidden=mapMode||!batch
    if(!batch)geo.open=false
    puntos.nextElementSibling.hidden=!batch
-   workloadText.textContent=mapMode?'Añade los mapas que usarás en el cálculo.':'Registra solo los protocolos que se realizan en la sala. Usa + Protocolo para añadir otro.'
-   methodText.textContent=mapMode?'Mapa del fabricante. Introduce la lectura correspondiente a cada punto.':ct?'CTDI₁₀₀ · Elige el fantoma de referencia de cada serie. Cabeza y cuerpo son alternativas. Añade una fila por cada protocolo que contribuya a la carga semanal.':'DLP significa producto dosis-longitud. Usa el DLP total medio por examen, contando cada fase una sola vez.'
+   workloadText.textContent=lessonMode?'Caso académico con supuestos sin verificar.':'Valores iniciales de ejemplo. Sustitúyelos por los de tu sala.'
+   methodText.textContent=mapMode?'El mapa de radiación dispersa es un gráfico del fabricante con curvas alrededor del tomógrafo. Ubica el punto que quieres proteger y escribe su lectura en µGy por rotación. Si no tienes el mapa, usa A o B según los datos disponibles.':ct?'CTDI₁₀₀ · Elige el fantoma de referencia de cada serie. Cabeza y cuerpo son alternativas. Añade una fila por cada protocolo que contribuya a la carga semanal.':'DLP significa producto dosis-longitud. Usa el DLP total medio por examen, contando cada fase una sola vez.'
    syncDLP();moveZone()
    run.textContent='Calcular'
    pickTC.parentElement.hidden=puntos.children.length<=1
@@ -1354,7 +1353,7 @@ function simpleView(){
    reviewTC.hidden=more.hidden=toolsBox.hidden=!current
    intro.hidden=current
    if(current&&left.firstElementChild!==reviewTC)left.prepend(reviewTC)
-   if(lessonMode&&caseTC.open&&current)caseTC.open=false
+   caseTC.querySelector('b').textContent=lessonMode?'Caso académico · Datos iniciales':'Caso académico incluido · TC en sótano'
    if(!current)memory.classList.remove('show')
  }
  window.resetFormTC=()=>{
