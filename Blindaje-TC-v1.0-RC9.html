@@ -76,7 +76,7 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
  #eqTC label{display:none}}
  </style>
  <header id=hero><h1>Blindajes en tomografía computarizada · CALC-TC</h1>
- <p>Elija la ruta según los datos disponibles del tomógrafo.</p></header>
+ <p>Elige el método, completa los datos y pulsa Calcular.</p></header>
  <div id=chooser>
  <details><summary>Guía para elegir la ruta</summary>
  <p><b>A · CTDI₁₀₀</b> para series helicoidales con índice periférico normalizado, longitud, pitch y mAs reales por rotación.</p>
@@ -106,7 +106,7 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
  <p>140 kVp · 100 exploraciones de abdomen y 35 de cabeza por semana. Se abre en la ruta CTDI₁₀₀ con seis puntos editables. Guarde su proyecto antes de cambiar. La copia de retorno dura hasta cerrar o recargar esta página.</p>
  <button type="button" id="openLesson">Cargar caso académico</button>
  <button type="button" id="backLesson" hidden>Volver al proyecto anterior</button>
- <p id="lessonStatus" role="status"></p></div><button onclick="saveProject()">Guardar proyecto JSON</button> <button onclick="importFile.click()">Abrir proyecto</button><input id=importFile type=file accept=".json" hidden><p id=msg>Guarde antes de cerrar. Se incluyen las lecturas del mapa y se omite la imagen de referencia.</p><details><summary>Auditoría matemática</summary><p id=auditBox></p><button onclick="audit()">Repetir pruebas</button></details></section><section id=workload><h2>01　Carga semanal</h2>
+ <p id="lessonStatus" role="status"></p></div><button onclick="saveProject()">Guardar proyecto JSON</button> <button onclick="importFile.click()">Abrir proyecto</button><input id=importFile type=file accept=".json" hidden><p id=msg>Guarde antes de cerrar. Se incluyen las lecturas del mapa y se omite la imagen de referencia.</p><details><summary>Auditoría matemática</summary><p id=auditBox></p><button onclick="audit()">Repetir pruebas</button></details></section><section id=workload><h2>1. Carga semanal</h2>
 <div id=mapguide hidden>
 <aside>Ejemplo ficticio. Use solo mapas de kerma en aire sin blindaje, en µGy por rotación. No introduzca µSv, tasas ni valores por examen. Compruebe modelo, fantoma, filtro, plano, orientación y colimación total idénticos. Se admite ajuste lineal por mAs solo si está justificado para ese equipo.</aside>
 <p>El plano automático se desactiva en este método. Lea el valor directamente en cada punto ocupado. La distancia identifica el punto y no vuelve a dividir el kerma por d². Para cambiar de ubicación, actualice las lecturas. Cada fila corresponde a un mapa y a una técnica clínica.</p>
@@ -140,8 +140,8 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 <p id=summaryBox></p>
 <small>Modelo rectangular ilustrativo. A–D se evalúan en perpendicular. Puerta en C y ventana en B, con un punto de evaluación alineado con el centro de cada abertura. Techo y piso se evalúan en vertical. Las distancias incluyen el espesor geométrico una sola vez. El blindaje existente se registra aparte. Comprueba que la trayectoria cruza la abertura real. No se comprueba la cobertura de toda la superficie.</small>
 </section>
-<section id=barriers><h2>02　Puntos protegidos</h2>
-<label>Curva común (kVp)<select id=kv><option>120</option><option>140</option></select></label>
+<section id=barriers><h2>2. Barreras</h2>
+<label>Tensión (kVp)<select id=kv><option>120</option><option>140</option></select></label>
 <aside id=warn hidden>Los ejemplos son de 120 kVp. Actualice los datos de carga para 140 kVp. El cambio de curva no convierte los índices de salida.</aside><p>Distancia desde el isocentro hasta el punto ocupado. T es la fracción de ocupación y P el objetivo semanal de kerma en aire. TC convencional · barreras secundarias, U = 1. B = mín(1, P / (T × Ksec)). NCRP 147 §4.1.1 · Seleccione la zona para aplicar su objetivo o edite P directamente. Use kerma en aire en mGy/sem, sin introducir dosis efectiva en mSv. Confirme la clasificación local. Introduzca 0 mm si no hay barrera.</p>
 <div id=puntos></div><button onclick="add(false,&quot;&quot;,&quot;&quot;,&quot;&quot;,.02)">+ Barrera</button></section>
 <section id=reviewTC><div id=focusTC><h2>Informe individual · TC</h2>
@@ -194,7 +194,7 @@ Mapa manual (§ 5.6.2) · K en el punto = Σ lectura (µGy/rotación) × rotacio
 <section id=ecuador><small>ECUADOR · REVISIÓN DOCUMENTAL</small><h2>Preparación del expediente de TC</h2>
 <p>Guía parcial según el <a href="https://esacc.corteconstitucional.gob.ec/storage/api/v1/10_DWL_FL/eyJjYXJwZXRhIjoicm8iLCJ1dWlkIjoiNDZkNzE1NGMtN2QxZS00NjQyLTg5NjgtYTgxNTQ1NjI0YjNiLnBkZiJ9#page=53" target="_blank" rel="noopener">Suplemento del Registro Oficial 11 del 25 de febrero de 2022</a>. Confirme vigencia y requisitos con la autoridad. Marque al finalizar. Los cambios en los datos reinician la revisión. Las marcas pertenecen a la sesión y al PDF, no al JSON.</p>
 <details open><summary>Datos generales y técnicos</summary><div id=ecData></div></details><h3>Puntos del plano</h3><p>Use códigos únicos en sentido horario. U = 1 para radiación secundaria. Cambiar ZC o ZNC restablece P al valor NCRP correspondiente. Complete los nombres de las áreas en Barreras. Los datos del expediente se guardan en el JSON local. Proteja los datos personales.</p><div id=ecRows></div><div id=ecList></div><p id=ecStatus></p></section>
-<section id=documento><h2>04　Informe técnico del cálculo</h2><button onclick="identityTC.open=true;identityTC.scrollIntoView()">Identificación de la memoria</button><p>Complete la identificación y revise la vista previa. Guarde el proyecto JSON para continuar en otra sesión.</p></section>
+<section id=documento><h2>Informe técnico</h2><button onclick="identityTC.open=true;identityTC.scrollIntoView()">Identificación de la memoria</button><p>Complete la identificación y revise la vista previa. Guarde el proyecto JSON para continuar en otra sesión.</p></section>
 <button onclick="memory.classList.toggle('show');memory.scrollIntoView()">Ver u ocultar memoria</button>
 <button id=pdf onclick="print()">Imprimir / Guardar PDF</button> <button onclick="if(confirm('¿Descartar los cambios y restaurar el ejemplo?'))location.reload()">Restaurar ejemplo</button>
 <main id=memory></main>
@@ -213,7 +213,41 @@ Mapa manual (§ 5.6.2) · K en el punto = Σ lectura (µGy/rotación) × rotacio
 @media screen{#stepsTC.folded{display:none}#stepsTC{border-left:3px solid #157c73;padding:2px 18px;background:#f5f9f9;margin:12px 0}#batchTC button{border:0;box-shadow:none;text-decoration:underline;color:#05665f;text-align:left}}
  #stepsTC{overflow-wrap:anywhere}#stepsTC h3,#stepsTC b{break-after:avoid}#stepsTC p{break-inside:avoid}
  @media print{body.singlePrint #reviewTC{font:12pt/1.5 "Times New Roman",serif;padding:0}#stepsTC{display:block!important}#focusTC>p{display:none}}
- </style><script>
+ </style><style>
+@media screen{
+html{scroll-padding-top:8px}
+body{margin:0 auto;padding:0 2% 36px;max-width:1020px;display:flow-root}
+#seriesStats,nav,#hero h1,#protocolos article>div:last-child,body:not(.calculated) #lessonPanel{display:none!important}
+body.localTC #hero h1{display:block!important}
+#hero p{margin:4px 0 10px}
+#chooser{display:flex;flex-direction:column}
+#chooser>label{margin:4px 0 12px}
+#modes{margin:0 0 4px}
+#chooser select{height:43px}
+body>aside{margin:5px 0 10px;padding:6px 12px;font-size:13px}
+.groupTC{padding:9px 13px;margin:6px 0;box-shadow:none}
+section{padding:14px 18px;margin:12px 0}
+#workload,#barriers{border:0;padding:6px 0}
+#workload h2,#barriers h2{font-size:18px}
+#protocolos article,#puntos article{padding:10px; margin:6px 0;display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+#protocolos article>label,#puntos article>label{min-width:100px;flex:1;margin:0;font-size:13px}
+#protocolos article>label input,#puntos article>label input,#puntos article>label select,#protocolos article>label select{width:100%;min-width:0;padding:8px}
+#protocolos article>button,#puntos article>button,#workload>button,#barriers>button,#puntos span button{box-shadow:none;border:1px solid #d5dfe4;color:#235668;background:white;padding:7px 10px;font-size:13px}
+#puntos article>br{display:none}
+#puntos article>span{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#puntos article>div:empty{display:none}
+#puntos article:only-child>button,#protocolos article:only-child>button{display:none}
+#runTC,#runEq{background:#00695f;color:white;border:0;border-radius:9px;min-height:46px;width:100%;font-size:17px;box-shadow:none}
+#runTC:hover,#runEq:hover{background:#00524c}
+#runMessage{color:#973a15;margin:8px 0}
+#runMessage:empty{display:none}
+#reviewTC{border-top:3px solid #00695f}
+#reviewTC button,#reportTools button{box-shadow:none;border-width:1px}
+#eqTC{margin:0}
+body [hidden]{display:none!important}
+@media(max-width:650px){#protocolos article>label,#puntos article>label{flex-basis:44%}section{padding:10px}}
+}
+</style><script>
 const curves={120:[[2.246,5.73,.547],[.0383,.0142,.658]],140:[[2.009,3.99,.342],[.0336,.0122,.519]]}
 let ct=true,mapMode=false,sets=[null,null,null],points=[null,null],seq=0
 upload.onchange=()=>{if(preview.src)URL.revokeObjectURL(preview.src);preview.hidden=!upload.files.length;if(!preview.hidden)preview.src=URL.createObjectURL(upload.files[0])}
@@ -1008,7 +1042,8 @@ function presentTC(){
 for(const el of [modes,eqTC,pickTC])el.addEventListener('input',e=>{e.stopPropagation();presentTC()})
 onePrint.onclick=()=>{document.body.classList.add('singlePrint');window.print()}
 window.addEventListener('afterprint',()=>document.body.classList.remove('singlePrint'))
-function calc(){displayTC();
+function calc(){try{return calculateDataTC()}finally{if(window.resetFormTC)window.resetFormTC()}}
+function calculateDataTC(){displayTC();
 let geoOK=drawPlan()
 warn.hidden=kv.value==="120"||(lessonMode&&ct)
  lessonStatus.textContent=lessonMode?lessonNote:''
@@ -1135,4 +1170,72 @@ backLesson.onclick=()=>{
  backLesson.hidden=true
  openLesson.hidden=false
 }
+
+function simpleView(){
+ const el=id=>document.getElementById(id)
+ function fold(label,items,anchor){
+  const box=document.createElement('details'),summary=document.createElement('summary')
+  box.className='groupTC';summary.textContent=label;box.append(summary)
+  anchor.before(box);box.append(...items);return box
+ }
+ const nav=document.querySelector('nav')
+ nav.hidden=true
+ const help=fold('Guía de uso e identificación',[...chooser.querySelectorAll('details')],workload)
+ const fileBox=fold('Abrir o guardar proyecto y ejemplos',[project],workload)
+ const extra=fold('Opciones avanzadas',[design,demand,comparePanel,materials,mortar,brick,ecuador],design)
+ for(const child of [...extra.children].slice(1))fold(child.querySelector('h2').textContent,[child],child)
+ const geo=fold('Plano de la sala y distancias automáticas',[plan],plan)
+ const templatesBox=fold('Ayuda y plantillas de protocolos',[normal,templates],protocolos)
+ const note=barriers.querySelector('p')
+ if(note)fold('Ayuda sobre distancia, ocupación y objetivo',[note],note)
+ const old=document.querySelector('body > aside')
+ if(old)old.textContent='Ejemplo académico editable. Verifique los datos antes de usar los resultados.'
+ const memoButton=documento.nextElementSibling
+ const toolsBox=fold('Memoria completa y PDF',[documento,memoButton,pdf,pdf.nextElementSibling],memory)
+ toolsBox.id='reportTools'
+ documento.querySelectorAll('button').forEach(e=>{if(e.id!=='sendPy')e.onclick=()=>{help.open=true;identityTC.open=true;identityTC.scrollIntoView()}})
+ const more=fold('Detalle de todas las barreras',[out],out)
+ more.id='allDetails'
+ const run=document.createElement('button')
+ run.type='button';run.id='runTC';run.textContent='Calcular'
+ const msg=document.createElement('p');msg.id='runMessage';msg.setAttribute('role','status')
+ reviewTC.before(run,msg)
+ const refresh=()=>{
+   geo.hidden=templatesBox.hidden=mapMode
+   const batch=modes.querySelector(':checked').value==='batch'
+   puntos.nextElementSibling.hidden=!batch
+   run.textContent=batch?'Calcular barreras':'Calcular'
+   if(puntos.children.length>1&&!batch)run.textContent='Calcular'
+   const current=!!lastTC.length&&document.body.classList.contains('calculated')
+   reviewTC.hidden=more.hidden=toolsBox.hidden=!current
+   if(!current)memory.classList.remove('show')
+ }
+ window.resetFormTC=()=>{
+   const done=document.body.classList.contains('calculated')
+   document.body.classList.remove('calculated')
+   if(done)msg.textContent='Cambiaste los datos. Pulsa Calcular para actualizar.'
+   refresh()
+ }
+ run.onclick=()=>{
+  calc()
+  if(lastTC.length){
+   document.body.classList.add('calculated')
+   msg.textContent='';refresh()
+   requestAnimationFrame(()=>reviewTC.scrollIntoView({block:'nearest'}))
+  }else{
+   msg.textContent=out.textContent||'Revisa la carga y las barreras.'
+   if(!readyPlan&&!mapMode&&linkedAny()){geo.open=true;msg.textContent=measure.textContent}
+  }
+ }
+ modes.addEventListener('input',refresh)
+ const btn=document.createElement('button')
+ btn.type='button';btn.id='runEq';btn.textContent='Calcular equivalencia'
+ eqBody.before(btn);eqBody.hidden=eqPrint.hidden=true
+ for(const field of eqTC.querySelectorAll('input,select'))field.addEventListener('input',()=>{eqBody.hidden=eqPrint.hidden=true})
+ btn.onclick=()=>{updateEquivTC();eqBody.hidden=false;eqPrint.hidden=eqPrint.disabled}
+ if(typeof sendPy!=='undefined'){sendPy.hidden=true;sent.hidden=true}
+ refresh()
+}
+simpleView()
+document.body.classList.add('localTC')
 </script></html>
