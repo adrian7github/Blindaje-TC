@@ -103,7 +103,7 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 <section id=project><h2>Proyecto local</h2>
  <div style="background:#e7f5f3;padding:14px;border-radius:12px;margin-bottom:12px">
  <b>Práctica de clase · TC en sótano</b>
- <p>140 kVp · 100 exploraciones de abdomen y 35 de cabeza por semana. Se abre en la ruta CTDI₁₀₀ con seis puntos editables. Guarde su proyecto antes de cambiar. La copia de retorno dura hasta cerrar o recargar esta página.</p>
+ <p>140 kVp · 100 exploraciones de abdomen y 35 de cabeza por semana. Carga seis barreras en la ruta CTDI₁₀₀. Revisa los supuestos y pulsa Calcular. Guarde su proyecto antes de cambiar. La copia de retorno dura hasta cerrar o recargar esta página.</p>
  <button type="button" id="openLesson">Cargar caso académico</button>
  <button type="button" id="backLesson" hidden>Volver al proyecto anterior</button>
  <p id="lessonStatus" role="status"></p></div><button onclick="saveProject()">Guardar proyecto JSON</button> <button onclick="importFile.click()">Abrir proyecto</button><input id=importFile type=file accept=".json" hidden><p id=msg>Guarde antes de cerrar. Se incluyen las lecturas del mapa y se omite la imagen de referencia.</p><details><summary>Auditoría matemática</summary><p id=auditBox></p><button onclick="audit()">Repetir pruebas</button></details></section><section id=workload><h2>1. Carga semanal</h2>
@@ -255,6 +255,11 @@ body [hidden]{display:none!important}
  #tcResults>.groupTC{margin:0}
  #tcResults #reviewTC{margin:0 0 6px;overflow-wrap:anywhere}
  #tcResults #batchTC{overflow:auto}
+ #tcResults #batchTC td:not(:first-child),#tcResults #batchTC th:not(:first-child){white-space:nowrap;padding:8px 5px}
+ #tcResults #batchTC button{padding:6px 2px;text-align:left}
+ #tcResults #batchTC th:last-child{white-space:normal}
+ #tcResults #oneTC strong{margin:6px 0;font-size:19px}
+ #tcResults #reviewTC{scroll-margin-top:60px}
  #tcResults #batchTC table{font-size:13px}
  #tcResults #batchTC td,#tcResults #batchTC th{padding:5px 3px;white-space:normal}
  #tcResults #onePrint{margin-top:8px}
@@ -1071,8 +1076,8 @@ function presentTC(){
  const title=document.createElement('h2');title.textContent='Comparación de barreras · '+rows.length+(rows.length===1?' punto':' puntos')
  const table=document.createElement('table');batchTC.append(title,table)
  const line=(v,tag)=>{let tr=table.insertRow();for(let t of v){let el=document.createElement(tag);el.textContent=t;tr.append(el)}}
- line(['Punto','K (mGy/sem)','B','Plomo','Concreto','Existente vs. P'],'th')
- rows.forEach(([name,K,B,pb,con,tr,res,ratio])=>line([name,K.toPrecision(5),B.toPrecision(5),mm(pb,0),mm(con,1),ratio>1?'Supera P':'Dentro de P'],'td'))
+ line(['Punto','Plomo','Concreto','Existente vs. P'],'th')
+ rows.forEach(([name,K,B,pb,con,tr,res,ratio])=>line([name,mm(pb,0),mm(con,1),ratio>1?'Supera P':'Dentro de P'],'td'))
  Array.from(table.rows).slice(1).forEach((row,j)=>{
  const btn=document.createElement('button');btn.type='button';btn.textContent=row.cells[0].textContent
  btn.title='Abrir ficha individual';btn.onclick=()=>{pickTC.selectedIndex=j;modes.querySelector('[value=single]').checked=true;expandSteps=true;presentTC();modes.dispatchEvent(new Event('input'));reviewTC.scrollIntoView()}
@@ -1089,7 +1094,8 @@ function presentTC(){
  if(ident)line('p',ident)
  line('p','Distancia '+d+' m · T = '+t+' · P = '+p+' mGy/sem · U = 1')
  line('p','B = mín(1, '+p+' / ('+t+' × '+K.toPrecision(7)+')) = '+B.toPrecision(7))
- line('strong','Plomo · '+mm(pb,0)+'   /   Concreto · '+mm(con,1))
+ line('strong','Plomo · '+mm(pb,0))
+ line('strong','Concreto · '+mm(con,1))
  line('p','Barrera existente · '+x+' mm de '+(i?'concreto':'plomo')+' · K × T × B(x) = '+res.toPrecision(6)+' mGy/sem · '+(ratio>1?'Supera P':'Dentro de P'))
  line('p','Espesores totales alternativos · NCRP 147 · Borrador para revisión independiente.')
  if(lessonMode)line('p',lessonNote)
@@ -1119,9 +1125,6 @@ continue
 }
 if(a.tagName=='SELECT'){
 let k=ct?loadCT(b.value,a.selectedIndex,c.value,m.value,z.value,h.value):loadDLP(b.value,a.selectedIndex,c.value)
-if(ct){
-
-}
 if(ct && !(m.value>0 && z.value>0 && h.value>0))valid=false
 if(!(Number.isSafeInteger(+b.value)&&b.value>0&&c.value>0&&k>0&&isFinite(k)))valid=false
 else row.lastChild.textContent=(ct?'CTDI₁₀₀ = '+z.value+' × '+h.value+' = '+(+z.value*h.value).toPrecision(6)+' mGy · Ksec ≈ '+(a.selectedIndex?'0,00009':'0,0003')+' × ('+c.value+' / '+m.value+') × CTDI₁₀₀ = ':'')+(k/b.value).toPrecision(6)+' mGy por '+(ct?'serie':'examen')+' a 1 m · Aporte a 1 m · '+k.toPrecision(6)+' mGy/sem'
@@ -1343,7 +1346,7 @@ function simpleView(){
    if(!batch)geo.open=false
    puntos.nextElementSibling.hidden=!batch
    workloadText.textContent=mapMode?'Añade los mapas que usarás en el cálculo.':'Registra solo los protocolos que se realizan en la sala. Usa + Protocolo para añadir otro.'
-   methodText.textContent=mapMode?'Mapa del fabricante. Introduce la lectura correspondiente a cada punto.':ct?'CTDI₁₀₀ · Elige el fantoma de referencia de cada serie. Cabeza y cuerpo son alternativas. Si realizas ambos tipos de estudio, añade los dos.':'DLP significa producto dosis-longitud. Usa el DLP total medio por examen, contando cada fase una sola vez.'
+   methodText.textContent=mapMode?'Mapa del fabricante. Introduce la lectura correspondiente a cada punto.':ct?'CTDI₁₀₀ · Elige el fantoma de referencia de cada serie. Cabeza y cuerpo son alternativas. Añade una fila por cada protocolo que contribuya a la carga semanal.':'DLP significa producto dosis-longitud. Usa el DLP total medio por examen, contando cada fase una sola vez.'
    syncDLP();moveZone()
    run.textContent='Calcular'
    pickTC.parentElement.hidden=puntos.children.length<=1
@@ -1365,7 +1368,7 @@ function simpleView(){
   if(lastTC.length){
    document.body.classList.add('calculated')
    msg.textContent='';refresh()
-   requestAnimationFrame(()=>reviewTC.scrollIntoView({block:'nearest'}))
+   requestAnimationFrame(()=>reviewTC.scrollIntoView({block:'start'}))
   }else{
    msg.textContent=out.textContent||'Revisa la carga y las barreras.'
    if(!readyPlan&&!mapMode&&linkedAny()){modes.querySelector('[value=batch]').checked=true;geo.hidden=false;geo.open=true;msg.textContent=measure.textContent}
