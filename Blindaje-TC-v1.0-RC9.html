@@ -333,7 +333,7 @@ body [hidden]{display:none!important}
 #tcResults>#reportTools{margin-top:0}
 #tcResults #reportTools h2,#tcResults #reportTools>section>p{display:none}
 #tcResults #reportTools>section{margin:0;padding:0;border:0}
-#tcResults #reportTools button{margin:5px 3px}
+#tcResults #reportTools button{margin:4px 0;width:100%;padding:12px}#identityTC[hidden],#ecuador[hidden],#documento[hidden],#onePrint[hidden]{display:none!important}
 
 }
 @media print{.metricsTC span,.thicknessTC span{display:inline-block;margin-right:10pt}#stepsTC{display:block!important}}
@@ -490,10 +490,10 @@ function report(rows,K,C){
  const fmt=n=>Number(n.toPrecision(7)).toString()
  const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
  const table=(hh,rr)=>'<table><thead><tr>'+hh.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rr.map(row=>'<tr>'+row.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
- const data=val(metaFields), missing=data.some(x=>!x.trim())
+ const data=val(metaFields)
  let html='<header>BLINDAJE TC　 /　 1.0 RC9　　 •　　 BORRADOR PARA REVISIÓN</header><h1>Memoria de cálculo de blindaje en TC</h1><p>'+route.selectedOptions[0].text+' · '+kv.value+' kVp · Radiación secundaria</p>'
- html+=table(['Identificación','Datos del proyecto'],metaLabels.map((l,i)=>[l,data[i].trim()||'Pendiente']))
- html+='<p>'+(missing?'Identificación incompleta. ':'')+'El programa incluye datos de ejemplo. Verificar su sustitución y la procedencia de cada entrada antes de interpretar los resultados.</p>'
+ const fields=metaLabels.map((l,i)=>[l,data[i].trim()]).filter(v=>v[1]);if(fields.length)html+=table(['Identificación','Datos del proyecto'],fields)
+ html+='<p>' + 'El programa incluye datos de ejemplo. Verificar su sustitución y la procedencia de cada entrada antes de interpretar los resultados.</p>'
  if(lessonMode)html+='<aside>'+lessonNote+'</aside>';if(kv.value==='140'&&!(lessonMode&&ct))html+='<p>Curva de 140 kVp. Confirme que la carga corresponde a esta tensión. Los índices de ejemplo corresponden a 120 kVp y no se convierten automáticamente.</p>'
  let series=Array.from(protocolos.children,val)
  html+='<h2>1. Carga de trabajo semanal</h2>'
@@ -874,8 +874,7 @@ function ecReport(rows){syncEC();let bricks=ladrillo(rows);extraTC=[["Ladrillo",
  for(let row of values){let r=body.insertRow();for(let cell of row)r.insertCell().textContent=cell||'Pendiente'}
  box.append(table)
  }
- addLine('h3','Identificación y descripción de la práctica')
- table(['Campo','Declaración'],ecNames.map((n,i)=>[n,data[i]]).slice(0,24))
+ const declared=ecNames.slice(0,24).map((n,i)=>[n,data[i]]).filter(v=>v[1].trim());if(declared.length){addLine('h3','Identificación y descripción de la práctica');table(['Campo','Declaración'],declared)}
  addLine('h3','Tomografía computarizada · '+kv.value+' kVp').className='page'
  let seriesEC=[...protocolos.children].map(vals)
  if(ct)table(['Serie','Fantoma','nCTDI₁₀₀ (mGy/mAs)','mAs/rot.'],seriesEC.map(v=>[v[0],v[1],v[6],v[5]]))
@@ -883,14 +882,14 @@ function ecReport(rows){syncEC();let bricks=ladrillo(rows);extraTC=[["Ladrillo",
  else table(['Mapa','Rot./sem','mAs ref.','mAs clín.','kVp'],seriesEC)
  let pts=[...puntos.children].map(r=>vals(ecPoint(r)))
  let codes=pts.map(v=>v[0].trim().toUpperCase())
- let code=i=>codes[i]&&codes.filter(x=>x===codes[i]).length===1?codes[i]:'Revisar '+(i+1)
+ let code=i=>codes[i]&&codes.filter(x=>x===codes[i]).length===1?codes[i]:'B'+(i+1)
  addLine('h3','Características de las barreras')
  table(['Punto','Área','Tipo','Material','d (mm)','T','U','Zona'],rows.map((r,i)=>{
  let [,d,t,,mat]=vals(puntos.children[i]),u=pts[i][2]
  return [code(i),r[0],'Secundaria',mat,(+d*1000).toFixed(2),t,u>0&&u<=1?u:'Revisar',pts[i][1]]
  }))
  addLine('p','ZC indica zona controlada y ZNC zona no controlada. U es documental y no modifica el modelo de radiación secundaria. Revise el objetivo P de cada punto en la sección 3.')
- pts.forEach((v,i)=>addLine('p',code(i)+' · Sustento de U · '+(v[3]||'Pendiente')))
+ pts.forEach((v,i)=>addLine('p',code(i)+' · Sustento de U · '+(v[3]||'Radiación secundaria de TC, U = 1')))
  addLine('h3','Resultados en milímetros')
  table(['Punto','Concreto','Plomo','Ladrillo','Existente','¿Dentro de P?'],rows.map((r,i)=>[code(i),r[4]>300?'Fuera de curva':r[4].toPrecision(6),r[3]>3?'Fuera de curva':r[3].toPrecision(6),bricks[i],r[9]?String(r[9]):'—',!r[9]?'Sin evaluar':r[7]>1?'No':'Sí']))
  addLine('p','El resultado compara el espesor existente con el objetivo de kerma del proyecto. Adjuntar la evidencia de transmisión cuando se evalúe ladrillo.')
@@ -1076,7 +1075,7 @@ function explainTC(idx){
  toggle.textContent=expandSteps?'Ocultar informe técnico':'Informe técnico del cálculo'
  }
  toggle.onclick=()=>{expandSteps=!expandSteps;refresh()}
- refresh();oneTC.append(toggle,box)
+ refresh();oneTC.append(box)
  const line=(tag,s)=>{const el=document.createElement(tag);el.textContent=s;box.append(el)}
  line('h3',name+' · '+route.selectedOptions[0].text+' · '+kv.value+' kVp')
  const identity=vals(metaFields)
@@ -1115,7 +1114,7 @@ function presentTC(){
  const mode=modes.querySelector(':checked').value
  document.body.classList.toggle('equivTC',mode==='eq')
  eqTC.hidden=mode!=='eq';focusTC.hidden=mode!=='single';batchTC.hidden=mode!=='batch'
- onePrint.hidden=mode!=='single';if(mode==='eq'){updateEquivTC();return}
+ onePrint.hidden=mode!=='single'||puntos.children.length<2;if(mode==='eq'){updateEquivTC();return}
  const rows=lastTC,idx=Math.max(0,Math.min(rows.length-1,pickTC.selectedIndex))
  const mm=(x,n)=>x>[3,300][n]?'Fuera de curva':Number(x.toPrecision(6))+' mm'
  pickTC.replaceChildren(...rows.map(([n],j)=>new Option((j+1)+' · '+n,j)))
@@ -1157,8 +1156,8 @@ function presentTC(){
   const value=values[idx]
   if(value!==undefined&&value!=='Sin datos')metric(wallCard,material,Number.isFinite(+value)?labelNum(+value)+' mm':value)
  }
+ metric(dataCard,'Kerma inicial semanal',labelNum(K)+' mGy/sem')
  metric(dataCard,'Transmisión requerida (B)',labelNum(B))
- metric(dataCard,'Kerma semanal sin blindaje',labelNum(K)+' mGy/sem')
  if(x)line('p',x+' mm de '+(i?'concreto':'plomo')+' · '+(ratio>1?'Supera el objetivo':'Dentro del objetivo'))
  if(lessonMode)line('small','Caso académico con supuestos pendientes de confirmar.')
  explainTC(idx)
@@ -1304,14 +1303,14 @@ function simpleView(){
  }
  const nav=document.querySelector('nav')
  nav.hidden=true
- const help=chooser.querySelector('details');help.id='tcGuide';chooser.before(help,identityTC);help.append(normal);help.insertAdjacentHTML('beforeend','<p>La distancia se mide desde el isocentro hasta el punto ocupado. T indica la fracción de ocupación y P es el objetivo semanal de kerma en aire (mGy/sem). En TC convencional se considera radiación secundaria con U = 1.</p><p>Para comparar una barrera instalada, indica su material y espesor. Para calcular desde cero, usa 0 mm. Ladrillo y mortero baritado requieren curvas propias en «Otros materiales y simulaciones».</p>')
+ const help=chooser.querySelector('details');help.id='tcGuide';chooser.before(help);identityTC.hidden=true;help.append(normal);help.insertAdjacentHTML('beforeend','<p>La distancia se mide desde el isocentro hasta el punto ocupado. T indica la fracción de ocupación y P es el objetivo semanal de kerma en aire (mGy/sem). En TC convencional se considera radiación secundaria con U = 1.</p><p>Para comparar una barrera instalada, indica su material y espesor. Para calcular desde cero, usa 0 mm. Ladrillo y mortero baritado requieren curvas propias en «Otros materiales y simulaciones».</p>')
  const fileBox=fold('Proyectos y ejemplos',[project],workload)
  const extra=fold('Otros materiales y simulaciones',[design,demand,comparePanel,materials,mortar,brick],design)
  fold('Ladrillo y mortero baritado · curvas de transmisión',[brick,mortar,materials],design)
  fold('Espesores disponibles y efecto de la incertidumbre',[design],design)
  fold('Simular un aumento de estudios por semana',[demand],demand)
  fold('Comparar la misma carga con DLP',[comparePanel],comparePanel)
- identityTC.append(ecuador)
+ ecuador.hidden=true;identityTC.append(ecuador)
  identityTC.querySelector('summary').textContent='Datos para el informe (opcional)'
  help.querySelector('summary').textContent='Guía de uso'
  const geo=fold('Plano de la sala y distancias automáticas',[plan],plan)
@@ -1320,11 +1319,15 @@ function simpleView(){
  if(foundations)help.append(foundations)
  const old=document.querySelector('body > aside')
  if(old)old.hidden=true
- const memoButton=documento.nextElementSibling
- const toolsBox=fold('Memoria completa y PDF',[documento,memoButton,pdf,pdf.nextElementSibling],memory)
+ const toolsBox=document.createElement('div')
  toolsBox.id='reportTools'
- documento.querySelectorAll('button').forEach(e=>{if(e.id!=='sendPy')e.onclick=()=>{identityTC.open=true;identityTC.scrollIntoView()}})
- toolsBox.append(onePrint);onePrint.textContent='Imprimir solo la barrera seleccionada';const more=fold('Detalle de todas las barreras',[out],out)
+ documento.hidden=true
+ documento.nextElementSibling.hidden=true
+ pdf.nextElementSibling.hidden=true
+ toolsBox.append(pdf,onePrint)
+ pdf.textContent='Imprimir / Guardar memoria de cálculo (PDF)'
+ onePrint.textContent='PDF de la barrera seleccionada'
+ const more=fold('Detalle de todas las barreras',[out],out)
  reviewTC.after(more)
  extra.after(toolsBox)
  more.id='allDetails'
@@ -1387,7 +1390,7 @@ function simpleView(){
    methodText.textContent=mapMode?'El mapa de radiación dispersa es un gráfico del fabricante con curvas alrededor del tomógrafo. Ubica el punto que quieres proteger y escribe su lectura en µGy por rotación. Si no tienes el mapa, usa A o B según los datos disponibles.':ct?'Cuenta cada adquisición helicoidal con estos parámetros. Por ejemplo, 10 estudios con dos fases iguales son 20 adquisiciones. Si cambia la técnica, registra cada fase por separado.':'DLP significa producto dosis-longitud. Usa el DLP total medio por examen, contando cada fase una sola vez.'
    syncDLP();moveZone()
    run.textContent='Calcular'
-   onePrint.hidden=batch;pickTC.parentElement.hidden=puntos.children.length<=1
+   onePrint.hidden=batch||puntos.children.length<2;pickTC.parentElement.hidden=puntos.children.length<=1
    const current=!!lastTC.length&&document.body.classList.contains('calculated')
    reviewTC.hidden=toolsBox.hidden=!current;more.hidden=!current||!batch
    intro.hidden=current
