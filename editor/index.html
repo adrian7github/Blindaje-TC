@@ -210,7 +210,10 @@ Mapa manual (§ 5.6.2) · K en el punto = Σ lectura (µGy/rotación) × rotacio
 @page{size:A4;margin:17mm 17mm 19mm;@bottom-right{content:"Blindaje TC  /  Borrador      " counter(page) " de " counter(pages);font:9pt Arial;color:#375469}}
 @media print{body{margin:0;padding:0;background:white}body>*:not(#memory){display:none!important}#memory{display:block!important;padding:0;print-color-adjust:exact}#memory .page{break-before:page}}
 @media screen and (max-width:650px){#memory{overflow:auto}}
-</style><script>
+@media screen{#stepsTC.folded{display:none}#stepsTC{border-left:3px solid #157c73;padding:2px 18px;background:#f5f9f9;margin:12px 0}#batchTC button{border:0;box-shadow:none;text-decoration:underline;color:#05665f;text-align:left}}
+ #stepsTC{overflow-wrap:anywhere}#stepsTC h3,#stepsTC b{break-after:avoid}#stepsTC p{break-inside:avoid}
+ @media print{body.singlePrint #reviewTC{font:12pt/1.5 "Times New Roman",serif;padding:0}#stepsTC{display:block!important}#focusTC>p{display:none}}
+ </style><script>
 const curves={120:[[2.246,5.73,.547],[.0383,.0142,.658]],140:[[2.009,3.99,.342],[.0336,.0122,.519]]}
 let ct=true,mapMode=false,sets=[null,null,null],points=[null,null],seq=0
 upload.onchange=()=>{if(preview.src)URL.revokeObjectURL(preview.src);preview.hidden=!upload.files.length;if(!preview.hidden)preview.src=URL.createObjectURL(upload.files[0])}
@@ -911,6 +914,56 @@ function updateEquivTC(){
  curves[v].forEach(([a,b,g],j)=>line('p',(j?'Concreto':'Plomo')+' · α = '+a+' mm⁻¹ · β = '+b+' mm⁻¹ · γ = '+g))
 }
 let lastTC=[]
+function stepsTC(series,readings,method){
+ return series.map(([name,a,n,l,p,m,h],j)=>{
+ if(method===2){
+ const w=readings[j]
+ return [name,w+' × '+a+' × ('+l+' / '+n+') / 1000',w*a*l/n/1000]
+ }
+ const head=a==='Cabeza'
+ const k=head?9e-5:method===0?3e-4:3.6e-4
+ return [name+' · '+a,method===0?n+' × '+k+' × ('+l+' / '+p+') × '+m+' × '+h:n+' × '+l+' × '+k,method===0?loadCT(n,head,l,p,m,h):loadDLP(n,head,l)]
+ })
+}
+let expandSteps=false
+function explainTC(idx){
+ const [name,K,B,pb,con,tr,res,ratio,i,x]=lastTC[idx]
+ const point=puntos.children[idx], [,d,t,p]=vals(point)
+ const series=[...protocolos.children].map(vals)
+ const readings=[...point.querySelectorAll('.readings input')].map(e=>e.value)
+ const parts=stepsTC(series,readings,active)
+ const total=parts.reduce((acc,r)=>acc+r[2],0)
+ const fmt=v=>String(Number(v.toPrecision(8)))
+ const toggle=document.createElement('button'),box=document.createElement('div')
+ box.id='stepsTC';toggle.type='button';toggle.setAttribute('aria-controls',box.id)
+ function refresh(){
+ box.classList.toggle('folded',!expandSteps)
+ toggle.setAttribute('aria-expanded',String(expandSteps))
+ toggle.textContent=expandSteps?'Ocultar desarrollo':'Ver cálculo paso a paso'
+ }
+ toggle.onclick=()=>{expandSteps=!expandSteps;refresh()}
+ refresh();oneTC.append(toggle,box)
+ const line=(tag,s)=>{const el=document.createElement(tag);el.textContent=s;box.append(el)}
+ line('h3','1. Aporte de cada protocolo')
+ line('p',['Series/sem × κ × (longitud en cm / pitch) × mAs por rotación × nCTDI₁₀₀ en mGy/mAs','Exámenes/sem × DLP en mGy·cm por examen × coeficiente de dispersión','Lectura en µGy/rotación × rotaciones/sem × (mAs clínicos / mAs de referencia) / 1000'][active])
+ parts.forEach(([label,formula,v])=>line('p',label+' · '+formula+' = '+fmt(v)+' mGy/sem '+(mapMode?'en el punto':'a 1 m')+' · '+(100*v/total).toFixed(2)+' %'))
+ line('h3','2. Kerma sin blindaje en '+name)
+ if(!mapMode&&point.dataset.wall!==undefined)line('p',formulasTC[+point.dataset.wall])
+ line('p',mapMode?'K = '+fmt(K)+' mGy/sem. La lectura ya corresponde al punto indicado.':'K = '+fmt(total)+' × (1 / '+d+')² = '+fmt(K)+' mGy/sem.')
+ line('h3','3. Transmisión requerida')
+ line('p','T × K = '+t+' × '+fmt(K)+' = '+fmt(t*K)+' mGy/sem. B = mín(1, '+p+' / '+fmt(t*K)+') = '+fmt(B)+'.')
+ if(B===1)line('p','El kerma ponderado ya está dentro del objetivo. El modelo devuelve espesor cero.')
+ line('h3','4. Espesor total por material')
+ line('p','Archer inversa · x = ln[(B^(−γ) + β/α) / (1 + β/α)] / (αγ). Curvas de TC a '+kv.value+' kVp.')
+ curves[kv.value].forEach(([a,b,g],j)=>{
+ const v=[pb,con][j]
+ line('b',(j?'Concreto estándar':'Plomo')+' · α = '+a+' mm⁻¹ · β = '+b+' mm⁻¹ · γ = '+g)
+ line('p','x = ln[(('+fmt(B)+')^(−'+g+') + '+b+'/'+a+') / (1 + '+b+'/'+a+')] / ('+a+' × '+g+')'+(v>[3,300][j]?' · Fuera de curva.':' = '+fmt(v)+' mm'))
+ })
+ line('h3','5. Comprobación del blindaje existente')
+ line('p',x+' mm de '+(i?'concreto':'plomo')+' · B(x) = '+fmt(tr)+'. Kerma ponderado = '+fmt(K)+' × '+t+' × '+fmt(tr)+' = '+fmt(res)+' mGy/sem · '+fmt(100*ratio)+' % del objetivo P.')
+ line('small','NCRP 147 · Sección 5.6 y figuras A.2 y A.3. Los cálculos usan valores sin redondear. Los porcentajes de aporte se redondean para su presentación.')
+}
 function presentTC(){
  const mode=modes.querySelector(':checked').value
  document.body.classList.toggle('equivTC',mode==='eq')
@@ -929,6 +982,12 @@ function presentTC(){
  const line=(v,tag)=>{let tr=table.insertRow();for(let t of v){let el=document.createElement(tag);el.textContent=t;tr.append(el)}}
  line(['Punto','K (mGy/sem)','B','Plomo','Concreto','Existente vs. P'],'th')
  rows.forEach(([name,K,B,pb,con,tr,res,ratio])=>line([name,K.toPrecision(5),B.toPrecision(5),mm(pb,0),mm(con,1),ratio>1?'Supera P':'Dentro de P'],'td'))
+ Array.from(table.rows).slice(1).forEach((row,j)=>{
+ const btn=document.createElement('button');btn.type='button';btn.textContent=row.cells[0].textContent
+ btn.title='Abrir ficha individual';btn.onclick=()=>{pickTC.selectedIndex=j;modes.querySelector('[value=single]').checked=true;expandSteps=true;presentTC();reviewTC.scrollIntoView()}
+ row.cells[0].replaceChildren(btn)
+ })
+ title.insertAdjacentText('afterend','Seleccione el nombre de una barrera para revisar su cálculo.')
  return
  }
  const [name,K,B,pb,con,tr,res,ratio,i,x]=rows[idx]
@@ -943,6 +1002,8 @@ function presentTC(){
  line('p','Barrera existente · '+x+' mm de '+(i?'concreto':'plomo')+' · K × T × B(x) = '+res.toPrecision(6)+' mGy/sem · '+(ratio>1?'Supera P':'Dentro de P'))
  line('p','Espesores totales alternativos · NCRP 147 · Borrador para revisión independiente.')
  if(lessonMode)line('p',lessonNote)
+ explainTC(idx)
+ if(rows.length>1){const back=document.createElement('button');back.type='button';back.textContent='Ver todas las barreras';back.onclick=()=>{modes.querySelector('[value=batch]').checked=true;presentTC();reviewTC.scrollIntoView()};oneTC.append(back)}
 }
 for(const el of [modes,eqTC,pickTC])el.addEventListener('input',e=>{e.stopPropagation();presentTC()})
 onePrint.onclick=()=>{document.body.classList.add('singlePrint');window.print()}
