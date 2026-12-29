@@ -147,7 +147,7 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 <section id=reviewTC><div id=focusTC><h2>Informe individual · TC</h2>
  <label>Punto protegido<select id=pickTC></select></label>
  <div id=oneTC></div><button type=button id=onePrint>Imprimir ficha individual / PDF</button>
- <p>La memoria completa y el contraste incluyen todas las barreras de la ruta.</p></div>
+ <p>La memoria completa incluye todas las barreras de la ruta.</p></div>
  <div id=batchTC hidden></div></section>
  <section aria-live=polite id=out></section><section id=design><small>ESTUDIO DE ALTERNATIVAS</small><h2>Incertidumbre y espesores disponibles</h2>
 <label style="display:flex"><input style="width:auto" type=checkbox id=designOn>Evaluar la carga registrada e incluir el anexo en el PDF</label>
@@ -1011,7 +1011,7 @@ function presentTC(){
  onePrint.disabled=!rows.length
  if(!rows.length){oneTC.textContent=batchTC.textContent='Complete la carga y revise todas las barreras para ver resultados.';return}
  if(mode==='batch'){
- const title=document.createElement('h2');title.textContent='Comparación de barreras · '+rows.length+' puntos'
+ const title=document.createElement('h2');title.textContent='Comparación de barreras · '+rows.length+(rows.length===1?' punto':' puntos')
  const table=document.createElement('table');batchTC.append(title,table)
  const line=(v,tag)=>{let tr=table.insertRow();for(let t of v){let el=document.createElement(tag);el.textContent=t;tr.append(el)}}
  line(['Punto','K (mGy/sem)','B','Plomo','Concreto','Existente vs. P'],'th')
@@ -1205,13 +1205,18 @@ function simpleView(){
  const nav=document.querySelector('nav')
  nav.hidden=true
  const help=fold('Guía de uso e identificación',[...chooser.querySelectorAll('details')],workload)
- const fileBox=fold('Abrir o guardar proyecto y ejemplos',[project],workload)
+ const fileBox=fold('Proyectos y ejemplos',[project],workload)
  const extra=fold('Opciones avanzadas',[design,demand,comparePanel,materials,mortar,brick,ecuador],design)
  for(const child of [...extra.children].slice(1))fold(child.querySelector('h2').textContent,[child],child)
  const geo=fold('Plano de la sala y distancias automáticas',[plan],plan)
- const templatesBox=fold('Ayuda y plantillas de protocolos',[normal,templates],protocolos)
+ const templatesBox=fold('Datos y plantillas de protocolos',[normal,templates],protocolos)
  const note=barriers.querySelector('p')
  if(note)fold('Ayuda sobre distancia, ocupación y objetivo',[note],note)
+ help.append(templatesBox)
+ const hint=barriers.querySelector('details')
+ if(hint)help.append(hint)
+ const foundations=[...document.querySelectorAll('body > details')].find(d=>d.firstElementChild.textContent.startsWith('Fundamentos'))
+ if(foundations)extra.append(foundations)
  const old=document.querySelector('body > aside')
  if(old)old.textContent='Ejemplo académico editable. Verifique los datos antes de usar los resultados.'
  const memoButton=documento.nextElementSibling
@@ -1219,6 +1224,8 @@ function simpleView(){
  toolsBox.id='reportTools'
  documento.querySelectorAll('button').forEach(e=>{if(e.id!=='sendPy')e.onclick=()=>{help.open=true;identityTC.open=true;identityTC.scrollIntoView()}})
  const more=fold('Detalle de todas las barreras',[out],out)
+ extra.append(more)
+ extra.after(toolsBox)
  more.id='allDetails'
  const run=document.createElement('button')
  run.type='button';run.id='runTC';run.textContent='Calcular'
@@ -1228,8 +1235,8 @@ function simpleView(){
    geo.hidden=templatesBox.hidden=mapMode
    const batch=modes.querySelector(':checked').value==='batch'
    puntos.nextElementSibling.hidden=!batch
-   run.textContent=batch?'Calcular barreras':'Calcular'
-   if(puntos.children.length>1&&!batch)run.textContent='Calcular'
+   run.textContent='Calcular'
+   pickTC.parentElement.hidden=puntos.children.length<=1
    const current=!!lastTC.length&&document.body.classList.contains('calculated')
    reviewTC.hidden=more.hidden=toolsBox.hidden=!current
    if(!current)memory.classList.remove('show')
