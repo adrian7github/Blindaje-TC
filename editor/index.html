@@ -185,9 +185,8 @@ Mapa manual (§ 5.6.2) · K en el punto = Σ lectura (µGy/rotación) × rotacio
 <li><a href="https://www.rbfm.org.br/rbfm/article/view/100" target="_blank" rel="noopener">Brasil · Transmisión de morteros baritados</a>. Estudio de cinco mezclas de composición distinta al ladrillo.</li>
 <li><a href="https://www.proteccionradiologica.cl/wp-content/uploads/2016/08/5-Pub1564-Libro-handbook-Fisica-para-imagenes-radiologicas.pdf#page=683" target="_blank" rel="noopener">OIEA · Física del radiodiagnóstico, capítulo 24</a>. Parámetros para radiación secundaria de TC.</li></ul>
 <p>Ninguna de estas referencias se ha utilizado para precargar una curva de ladrillo.</p></details><div id=brickResult></div></section>
-<section id=ecuador><small>ECUADOR · REVISIÓN DOCUMENTAL</small><h2>Preparación del expediente de TC</h2>
-<p>Guía parcial según el <a href="https://esacc.corteconstitucional.gob.ec/storage/api/v1/10_DWL_FL/eyJjYXJwZXRhIjoicm8iLCJ1dWlkIjoiNDZkNzE1NGMtN2QxZS00NjQyLTg5NjgtYTgxNTQ1NjI0YjNiLnBkZiJ9#page=53" target="_blank" rel="noopener">Suplemento del Registro Oficial 11 del 25 de febrero de 2022</a>. Confirme vigencia y requisitos con la autoridad. Marque al finalizar. Los cambios en los datos reinician la revisión. Las marcas pertenecen a la sesión y al PDF, no al JSON.</p>
-<details open><summary>Datos generales y técnicos</summary><div id=ecData></div></details><h3>Puntos del plano</h3><p>Use códigos únicos en sentido horario. U = 1 para radiación secundaria. Cambiar ZC o ZNC restablece P al valor NCRP correspondiente. Complete los nombres de las áreas en Barreras. Los datos del expediente se guardan en el JSON local. Proteja los datos personales.</p><div id=ecRows></div><div id=ecList></div><p id=ecStatus></p></section>
+<section id=ecuador><h2>Datos opcionales para el PDF</h2>
+<details><summary>Datos generales y técnicos</summary><div id=ecData></div></details><h3>Puntos del plano</h3><p>Use códigos únicos en sentido horario. U = 1 para radiación secundaria. Cambiar ZC o ZNC restablece P al valor NCRP correspondiente. Complete los nombres de las áreas en Barreras. Los datos del expediente se guardan en el JSON local. Proteja los datos personales.</p><div id=ecRows></div><div id=ecList hidden></div></section>
 <section id=documento><button style="width:100%;margin-bottom:10px" id=sendPy>Enviar cálculo actual a Python</button><p id=sent></p><h2>Informe técnico</h2><button onclick="identityTC.open=true;identityTC.scrollIntoView()">Identificación de la memoria</button><p>Complete la identificación y revise la vista previa. Guarde el proyecto JSON para continuar en otra sesión.</p></section>
 <button onclick="memory.classList.toggle('show');memory.scrollIntoView()">Ver u ocultar memoria</button>
 <button id=pdf onclick="print()">Imprimir / Guardar PDF</button> <button onclick="if(confirm('¿Descartar los cambios y restaurar el ejemplo?'))location.reload()">Restaurar ejemplo</button>
@@ -338,7 +337,7 @@ body [hidden]{display:none!important}
 
 }
 @media print{.metricsTC span,.thicknessTC span{display:inline-block;margin-right:10pt}#stepsTC{display:block!important}}
-</style><script>
+@media screen{#memory .ecPdfOnly{display:none!important}}</style><script>
 const curves={120:[[2.246,5.73,.547],[.0383,.0142,.658]],140:[[2.009,3.99,.342],[.0336,.0122,.519]]}
 let ct=true,mapMode=false,sets=[null,null,null],points=[null,null],seq=0
 upload.onchange=()=>{if(preview.src)URL.revokeObjectURL(preview.src);preview.hidden=!upload.files.length;if(!preview.hidden)preview.src=URL.createObjectURL(upload.files[0])}
@@ -808,7 +807,7 @@ function updateStats(rows){window.nominal=rows;
  navPlan.hidden=mapMode
 }
 const checksEC=['Identificación del establecimiento, representante legal y profesional autorizado.','Datos del equipo, ficha técnica y parámetros máximos de diseño.','Plano a escala, colindancias, materiales de construcción y firmas correspondientes.','Puntos en mayúsculas y en sentido horario. Flujo de pacientes y personal expuesto.','Clasificación ZC/ZNC, tipo de barrera, material, T y justificación de U por punto.','Metodología NCRP 147 y desarrollo de la barrera de mayor exigencia.','Datos de TC según método, incluidos nCTDI₁₀₀ y mAs o DLP cuando corresponda.','Conclusiones, siglas, referencias y firmas de responsabilidad.','Anexos con plano A1 o A3, tablas, figuras, ficha técnica y autorización o licencia del responsable.']
-ecList.innerHTML=checksEC.map(label=>'<label style="display:flex;gap:10px"><input style="width:auto" type=checkbox>'+label+'</label>').join('')
+
 let previousEC=''
 const ecNames=['Razón social','Nombre comercial','RUC','Representante legal','Dirección','Provincia y ciudad','Correo institucional','Teléfono institucional','Código postal','Licencia o autorización OSR','Vigencia','Correo profesional','Teléfono profesional','Categoría del equipo','kV máximo','mA máximo','Fecha de presentación','Revisión','Objetivo','Justificación','Materiales y acabados','Flujo de pacientes y POE','Acceso y señalización','Referencia del plano firmado','Conclusión profesional']
 ecData.innerHTML=ecNames.map(n=>'<label>'+n+'<input style="width:210px" maxlength=500></label>').join('')
@@ -859,14 +858,11 @@ function ecReport(rows){syncEC();let bricks=ladrillo(rows);extraTC=[["Ladrillo",
  let current=JSON.stringify([active,kv.value,vals(geom),vals(metaFields),[...protocolos.children].map(vals),[...puntos.children].map(vals)])
  if(current!==previousEC)ecList.querySelectorAll('input').forEach(c=>c.checked=false)
  previousEC=current
- let ticks=[...ecList.querySelectorAll('input')]
- let pending=ticks.filter(x=>!x.checked).length
- ecStatus.textContent=pending+' de '+ticks.length+' revisiones pendientes. Esta lista no acredita cumplimiento.'
  if(!rows.length)return
- let box=document.createElement('div');box.className='page'
+ let box=document.createElement('div');box.className='page ecPdfOnly'
  function addLine(tag,s){let el=document.createElement(tag);el.textContent=s;box.append(el);return el}
  addLine('h2','Ecuador · Revisión documental de TC')
- addLine('p','Referencia parcial · Suplemento del Registro Oficial 11, 25 de febrero de 2022. Confirmar vigencia y aplicabilidad. '+ecStatus.textContent)
+ addLine('p','Referencia parcial · Suplemento del Registro Oficial 11, 25 de febrero de 2022. Confirmar vigencia y aplicabilidad. Complete la lista de revisión antes de firmar.')
  let min=Math.min(...rows.map(r=>r[2]))
  addLine('p',min===1?'Ningún punto requiere atenuación adicional en el modelo.':'Mayor exigencia de atenuación con la curva común · '+rows.filter(r=>r[2]===min).map(r=>r[0]).join(', ')+'. B = '+min.toPrecision(7)+'. Véase la sustitución en el apartado 4.')
  let data=vals(ecData),meta=vals(metaFields)
@@ -903,7 +899,7 @@ function ecReport(rows){syncEC();let bricks=ladrillo(rows);extraTC=[["Ladrillo",
  if(brickResult.textContent){let copy=brickResult.cloneNode(true);copy.removeAttribute('id');box.append(copy)}
  addLine('h3','Revisión y firmas').className='page'
  addLine('p',data[24]||'Conclusión profesional pendiente.')
- ticks.forEach((c,i)=>addLine('p',(c.checked?'Revisado · ':'Pendiente · ')+checksEC[i]))
+ checksEC.forEach(item=>addLine('p','☐ '+item))
  for(let text of ['Representante legal · '+(data[3]||'Pendiente'),'Profesional · '+(meta[5]||'Pendiente')+' · Licencia o autorización '+(data[9]||'pendiente')]){
  let signature=addLine('p',text);signature.style.cssText='margin-top:60px;border-top:1px solid;break-inside:avoid'
  }
