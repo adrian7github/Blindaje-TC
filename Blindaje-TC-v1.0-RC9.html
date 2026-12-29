@@ -1304,14 +1304,20 @@ function simpleView(){
  }
  const nav=document.querySelector('nav')
  nav.hidden=true
- const help=chooser.querySelector('details');help.id='tcGuide';chooser.before(help,identityTC);help.append(normal);help.insertAdjacentHTML('beforeend','<p>La distancia se mide desde el isocentro hasta el punto ocupado. T indica la fracción de ocupación y P es el objetivo semanal de kerma en aire (mGy/sem). En TC convencional se considera radiación secundaria con U = 1.</p><p>Para comparar una barrera instalada, indica su material y espesor. Para calcular desde cero, usa 0 mm. Ladrillo y mortero baritado requieren curvas propias en Opciones avanzadas.</p>')
+ const help=chooser.querySelector('details');help.id='tcGuide';chooser.before(help,identityTC);help.append(normal);help.insertAdjacentHTML('beforeend','<p>La distancia se mide desde el isocentro hasta el punto ocupado. T indica la fracción de ocupación y P es el objetivo semanal de kerma en aire (mGy/sem). En TC convencional se considera radiación secundaria con U = 1.</p><p>Para comparar una barrera instalada, indica su material y espesor. Para calcular desde cero, usa 0 mm. Ladrillo y mortero baritado requieren curvas propias en «Otros materiales y simulaciones».</p>')
  const fileBox=fold('Proyectos y ejemplos',[project],workload)
- const extra=fold('Opciones avanzadas',[design,demand,comparePanel,materials,mortar,brick,ecuador],design)
- for(const child of [...extra.children].slice(1))fold(child.querySelector('h2').textContent,[child],child)
+ const extra=fold('Otros materiales y simulaciones',[design,demand,comparePanel,materials,mortar,brick],design)
+ fold('Ladrillo y mortero baritado · curvas de transmisión',[brick,mortar,materials],design)
+ fold('Espesores disponibles y efecto de la incertidumbre',[design],design)
+ fold('Simular un aumento de estudios por semana',[demand],demand)
+ fold('Comparar la misma carga con DLP',[comparePanel],comparePanel)
+ identityTC.append(ecuador)
+ identityTC.querySelector('summary').textContent='Datos para el informe (opcional)'
+ help.querySelector('summary').textContent='Guía de uso'
  const geo=fold('Plano de la sala y distancias automáticas',[plan],plan)
  const hint=barriers.querySelector('p');if(hint)hint.remove()
  const foundations=[...document.querySelectorAll('body > details')].find(d=>d.firstElementChild.textContent.startsWith('Fundamentos'))
- if(foundations)extra.append(foundations)
+ if(foundations)help.append(foundations)
  const old=document.querySelector('body > aside')
  if(old)old.hidden=true
  const memoButton=documento.nextElementSibling
@@ -1319,7 +1325,7 @@ function simpleView(){
  toolsBox.id='reportTools'
  documento.querySelectorAll('button').forEach(e=>{if(e.id!=='sendPy')e.onclick=()=>{identityTC.open=true;identityTC.scrollIntoView()}})
  toolsBox.append(onePrint);onePrint.textContent='Imprimir solo la barrera seleccionada';const more=fold('Detalle de todas las barreras',[out],out)
- extra.append(more)
+ reviewTC.after(more)
  extra.after(toolsBox)
  more.id='allDetails'
  const run=document.createElement('button')
@@ -1330,8 +1336,8 @@ function simpleView(){
  desk.id='tcDesk';left.id='tcResults';right.id='tcInputs';intro.id='tcIntro'
  workload.before(desk);desk.append(left,right)
  project.querySelector('h2').textContent='Guardar o recuperar datos'
- project.querySelector('#msg').textContent='Para continuar otro día, guarda el proyecto y abre el archivo .json generado por CALC-TC. La imagen del mapa se carga por separado.'
- fileBox.querySelector('summary').textContent='Guardar o abrir un proyecto (JSON)'
+ project.querySelector('#msg').textContent='Guarda los datos en un archivo JSON. Para continuar, abre ese archivo en CALC-TC. La imagen del mapa se carga por separado.'
+ fileBox.querySelector('summary').textContent='Guardar o retomar un cálculo'
  const workloadText=document.createElement('p')
  workloadText.id='workloadText';protocolos.before(workloadText)
  const methodText=document.createElement('p')
@@ -1342,7 +1348,7 @@ function simpleView(){
  }}
  intro.innerHTML='<h2>¿Qué debo contar?</h2>'
  intro.append(methodText)
- left.append(intro,reviewTC,toolsBox);extra.after(fileBox)
+ left.append(intro,reviewTC,more,toolsBox);extra.after(fileBox)
  right.append(workload,geo,barriers,run,msg)
  const dlpFields=document.createElement('div')
  compared.before(dlpFields)
@@ -1383,7 +1389,7 @@ function simpleView(){
    run.textContent='Calcular'
    onePrint.hidden=batch;pickTC.parentElement.hidden=puntos.children.length<=1
    const current=!!lastTC.length&&document.body.classList.contains('calculated')
-   reviewTC.hidden=more.hidden=toolsBox.hidden=!current
+   reviewTC.hidden=toolsBox.hidden=!current;more.hidden=!current||!batch
    intro.hidden=current
    if(current&&left.firstElementChild!==reviewTC)left.prepend(reviewTC)
 
