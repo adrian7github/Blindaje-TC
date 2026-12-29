@@ -330,7 +330,7 @@ body [hidden]{display:none!important}
 #tcResults #batchTC{overflow-x:auto}
 #tcIntro{background:white;border-color:#dce5e8}
 #tcIntro h2{font-size:17px}
-#tcResults>#reportTools{margin-top:0}
+#tcResults>#reportTools{margin-top:0}#oneTC details{margin-top:14px;border-top:1px solid #dde5ea;padding-top:12px}#oneTC summary{font-weight:600;color:#075e62}#stepsTC{overflow-wrap:anywhere}
 #tcResults #reportTools h2,#tcResults #reportTools>section>p{display:none}
 #tcResults #reportTools>section{margin:0;padding:0;border:0}
 #tcResults #reportTools button{margin:4px 0;width:100%;padding:12px}#identityTC[hidden],#ecuador[hidden],#documento[hidden],#onePrint[hidden]{display:none!important}
@@ -1059,7 +1059,104 @@ function stepsTC(series,readings,method){
  })
 }
 let expandSteps=false
-function explainTC(idx){
+function exportTC(kind){
+ if(!lastTC.length||pdf.disabled)return
+ const idx=Math.max(0,pickTC.selectedIndex), single=kind==='single', rows=lastTC.map((r,j)=>({r,j})).filter(o=>!single||o.j===idx)
+ const date=new Date().toLocaleDateString('es-EC')
+ const blocks=[], add=(t,k='p')=>blocks.push([String(t),k])
+ const fmt=n=>String(+n.toPrecision(7))
+ add('Memoria de cálculo de blindaje en TC','title')
+ add(route.selectedOptions[0].text+'  ·  '+kv.value+' kVp  ·  Radiación secundaria  ·  '+date)
+ add('Resumen de resultados','h')
+ for(const {r:[n,K,B,pb,c,,res,ratio,i,x],j} of rows){
+  add((j+1)+'. '+n,'sub')
+  add('Kerma inicial semanal = '+fmt(K)+' mGy/sem     |     B = '+fmt(B))
+  add('Plomo: '+(pb>3?'fuera de curva':fmt(pb)+' mm')+'     |     Concreto: '+(c>300?'fuera de curva':fmt(c)+' mm'),'result')
+  if(x)add('Barrera existente: '+x+' mm de '+(i?'concreto':'plomo')+'. Kerma ponderado = '+fmt(res)+' mGy/sem. '+(ratio>1?'Supera P.':'Dentro del objetivo P.'))
+ }
+ add('Los espesores corresponden a materiales alternativos. Se calcula el espesor total de cada uno. Una barrera existente solo se evalúa si se ha indicado su espesor.')
+ add('Carga de trabajo semanal','h')
+ const labels=mapMode?['Mapa','Rotaciones/sem','mAs de referencia','mAs clínicos','kVp']:ct?['Adquisición','Fantoma','Adquisiciones/sem','Longitud (cm)','Pitch','mAs/rotación','nCTDI100 (mGy/mAs)']:['Examen','Fantoma','Exámenes/sem','DLP (mGy·cm)']
+ for(const row of protocolos.children){
+ const v=vals(row)
+ add(v[0]+'   |   '+labels.slice(1).map((l,i)=>l+' = '+v[i+1]).join('   |   '))
+ }
+ add('Método y referencias','h')
+ add('NCRP Report 147 (2004), sección 5.6 y figuras A.2 y A.3. Modelo de transmisión de Archer. Se utiliza U = 1. T representa la ocupación y P el objetivo de kerma en aire por semana.')
+ add(mapMode?'Las lecturas del mapa corresponden al punto de interés. No se aplica una segunda corrección por distancia.':ct?'CTDI100 periférico normalizado. Se emplean los mAs reales por rotación y el pitch de cada adquisición.':'Se utiliza el DLP total de cada examen, incluidas todas sus fases una sola vez.')
+ for(const {r,j} of rows){
+ add('Procedimiento  /  '+(j+1)+'. '+r[0],'page')
+ const el=document.createElement('div');explainTC(j,el)
+ for(const e of el.children)add(e.textContent,e.tagName==='H3'?'sub':e.tagName==='B'?'bold':'p')
+ }
+ add('Conclusión','h')
+ const min=Math.min(...rows.map(({r})=>r[2]))
+ add(min===1?'Todos los puntos evaluados están dentro del objetivo sin atenuación adicional según el modelo.':'La menor transmisión requerida es B = '+fmt(min)+' en '+rows.filter(({r})=>r[2]===min).map(({r})=>r[0]).join(', ')+'.')
+ add('Verificar datos de entrada, ocupación, materiales, juntas y penetraciones. El cálculo requiere revisión profesional antes de su aplicación.')
+ if(kind==='txt')return saveTC(new Blob(['\ufeff'+blocks.map(b=>b[0]).join('\r\n\r\n')],{type:'text/plain;charset=utf-8'}),'CALC-TC-informe.txt')
+ if(!single){
+ add('Revisión documental  /  Ecuador','page')
+ add('Referencia parcial al Suplemento del Registro Oficial 11 del 25 de febrero de 2022. Verificar vigencia y aplicabilidad. Esta lista no acredita cumplimiento.')
+ for(const item of checksEC)add('[   ]   '+item)
+ add('Observaciones y firmas','h')
+ add('____________________________________________________________________')
+ add('____________________________________________________________________')
+ add(' ')
+ add('______________________________                 ______________________________')
+ add('Representante legal                                           Profesional responsable')
+ add('Fecha _______________________                 Licencia ______________________')
+ }
+ saveTC(makeTCpdf(blocks,date),single?'CALC-TC-barrera.pdf':'CALC-TC-memoria.pdf')
+}
+function saveTC(blob,name){
+ const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(blob)
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+function makeTCpdf(blocks,date){
+ const pages=[],ctx=document.createElement('canvas').getContext('2d')
+ const norm=s=>s.normalize('NFC').replace(/αγ/g,'alpha × gamma').replace(/α/g,'alpha').replace(/β/g,'beta').replace(/γ/g,'gamma').replace(/κ/g,'kappa').replace(/₁/g,'1').replace(/₀/g,'0').replace(/⁻¹/g,'^-1').replace(/−|–|—/g,'-').replace(/≤/g,'<=').replace(/≥/g,'>=').replace(/≈/g,'~').replace(/\s/g,' ').replace(/[^\x20-\x7e\xa0-\xff]/g,'?')
+ const literal=s=>'('+norm(s).replace(/[\\()]/g,'\\$&')+')'
+ const teal='0 .36 .34',ink='.10 .17 .23'
+ let y,stream
+ const write=(txt,x,pos,size,font,color)=>{stream+='BT /F'+font+' '+size+' Tf '+color+' rg '+x+' '+pos+' Td '+literal(txt)+' Tj ET\n'}
+ function page(){
+ if(stream)pages.push(stream)
+ stream='';y=757
+ write('CALC-TC     /     FÍSICA MÉDICA',48,792,10,2,teal)
+ write(date,476,792,10,1,ink)
+ stream+=teal+' RG 1 w 48 781 m 547 781 l S .7 G 48 54 m 547 54 l S\n'
+ write('Tomografía computarizada     /     Blindaje estructural',48,36,9,1,ink)
+ write('Página '+(pages.length+1),488,36,9,1,ink)
+ }
+ page()
+ for(const [text,k] of blocks){
+ const big=k==='title'||k==='page',head=big||k==='h'||k==='sub',bold=head||k==='bold'||k==='result'
+ const size=big?19:k==='h'?15:12,dy=size+5
+ if(k==='page'||y<(head?146:bold?116:92))page()
+ if(head&&!big)y-=7
+ ctx.font=(bold?'bold ':'')+size+'px Arial'
+ let line=''
+ function printLine(){
+ if(y<77)page()
+ write(line,48,y,size,bold?2:1,head||k==='result'?teal:ink);y-=dy;line=''
+ }
+ for(let w of norm(text).split(' ')){
+ if(ctx.measureText(line+' '+w).width>480&&line)printLine()
+ while(ctx.measureText(w).width>480){let n=1;while(ctx.measureText(w.slice(0,n+1)).width<=480)n++;line=w.slice(0,n);printLine();w=w.slice(n)}
+ line+=(line?' ':'')+w
+ }
+ printLine();y-=k==='bold'?1:5
+ }
+ pages.push(stream)
+ const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(5+2*i)+' 0 R').join(' ')+'] >>',...['Helvetica','Helvetica-Bold'].map(f=>'<< /Type /Font /Subtype /Type1 /BaseFont /'+f+' /Encoding /WinAnsiEncoding >>')]
+ pages.forEach((body,i)=>objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(6+2*i)+' 0 R >>','<< /Length '+body.length+' >>\nstream\n'+body+'endstream'))
+ let doc='%PDF-1.4\n',offsets=''
+ objects.forEach((o,i)=>{offsets+=String(doc.length).padStart(10,'0')+' 00000 n \n';doc+=(i+1)+' 0 obj\n'+o+'\nendobj\n'})
+ const start=doc.length
+ doc+='xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n'+offsets+'trailer\n<< /Size '+(objects.length+1)+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n'
+ return new Blob([Uint8Array.from(doc,c=>c.charCodeAt(0))],{type:'application/pdf'})
+}
+function explainTC(idx,target){
  const [name,K,B,pb,con,tr,res,ratio,i,x]=lastTC[idx]
  const point=puntos.children[idx], [,d,t,p]=vals(point)
  const series=[...protocolos.children].map(vals)
@@ -1067,20 +1164,20 @@ function explainTC(idx){
  const parts=stepsTC(series,readings,active)
  const total=parts.reduce((acc,r)=>acc+r[2],0)
  const fmt=v=>String(Number(v.toPrecision(8)))
- const toggle=document.createElement('button'),box=document.createElement('div')
- box.id='stepsTC';toggle.type='button';toggle.setAttribute('aria-controls',box.id)
- function refresh(){
- box.classList.toggle('folded',!expandSteps)
- toggle.setAttribute('aria-expanded',String(expandSteps))
- toggle.textContent=expandSteps?'Ocultar informe técnico':'Informe técnico del cálculo'
+ const box=target||document.createElement('div')
+ if(!target){
+ const detail=document.createElement('details'),sum=document.createElement('summary')
+ sum.textContent='Informe técnico del cálculo'
+ box.id='stepsTC'
+ const txt=document.createElement('button')
+ txt.textContent='Descargar informe legible (TXT)';txt.onclick=()=>exportTC('txt')
+ detail.append(sum,box,txt);oneTC.append(detail)
  }
- toggle.onclick=()=>{expandSteps=!expandSteps;refresh()}
- refresh();oneTC.append(box)
  const line=(tag,s)=>{const el=document.createElement(tag);el.textContent=s;box.append(el)}
  line('h3',name+' · '+route.selectedOptions[0].text+' · '+kv.value+' kVp')
  const identity=vals(metaFields)
  identity.forEach((v,j)=>{if(v.trim())line('p',metaLabels[j]+' · '+v)})
- line('p','Distancia '+d+' m · T = '+t+' · P = '+p+' mGy/sem · U = 1 (radiación secundaria)')
+ line('p',(mapMode?'Lectura en el punto':'Distancia '+d+' m')+' · T = '+t+' · P = '+p+' mGy/sem · U = 1 (radiación secundaria)')
  if(lessonMode)line('p',lessonNote)
  line('h3','1. Aporte por adquisición o examen')
  line('p',['Series/sem × κ × (longitud en cm / pitch) × mAs por rotación × nCTDI₁₀₀ en mGy/mAs','Exámenes/sem × DLP en mGy·cm por examen × coeficiente de dispersión','Lectura en µGy/rotación × rotaciones/sem × (mAs clínicos / mAs de referencia) / 1000'][active])
@@ -1303,7 +1400,7 @@ function simpleView(){
  }
  const nav=document.querySelector('nav')
  nav.hidden=true
- const help=chooser.querySelector('details');help.id='tcGuide';chooser.before(help);identityTC.hidden=true;help.append(normal);help.insertAdjacentHTML('beforeend','<p>La distancia se mide desde el isocentro hasta el punto ocupado. T indica la fracción de ocupación y P es el objetivo semanal de kerma en aire (mGy/sem). En TC convencional se considera radiación secundaria con U = 1.</p><p>Para comparar una barrera instalada, indica su material y espesor. Para calcular desde cero, usa 0 mm. Ladrillo y mortero baritado requieren curvas propias en «Otros materiales y simulaciones».</p>')
+ const help=chooser.querySelector('details');help.id='tcGuide';chooser.before(help);identityTC.hidden=true;help.append(normal);help.insertAdjacentHTML('beforeend','<p>La distancia se mide desde el isocentro hasta el punto ocupado. T indica la fracción de ocupación y P es el objetivo semanal de kerma en aire (mGy/sem). En TC convencional se considera radiación secundaria con U = 1.</p><p>Para comparar una barrera instalada, indica su material y espesor. Para calcular desde cero, usa 0 mm. </p>')
  const fileBox=fold('Proyectos y ejemplos',[project],workload)
  const extra=fold('Otros materiales y simulaciones',[design,demand,comparePanel,materials,mortar,brick],design)
  fold('Ladrillo y mortero baritado · curvas de transmisión',[brick,mortar,materials],design)
@@ -1326,7 +1423,8 @@ function simpleView(){
  pdf.nextElementSibling.hidden=true
  extra.after(toolsBox)
  toolsBox.append(pdf,onePrint)
- pdf.textContent='Imprimir / Guardar memoria de cálculo (PDF)'
+ pdf.textContent='Descargar memoria de cálculo (PDF)'
+ pdf.onclick=()=>exportTC('all');onePrint.onclick=()=>exportTC('single')
  onePrint.textContent='PDF de la barrera seleccionada'
  const more=fold('Detalle de todas las barreras',[out],out)
  reviewTC.after(more)
@@ -1349,9 +1447,8 @@ function simpleView(){
   const span=row.querySelector('span:has(.zoneDesc)')
   if(span)span.classList.add('zoneChoice')
  }}
- intro.innerHTML='<h2>¿Qué debo contar?</h2>'
- intro.append(methodText)
- left.append(intro,reviewTC,more,toolsBox);extra.after(fileBox)
+ intro.hidden=true
+ left.append(intro,reviewTC,toolsBox,more);extra.after(fileBox);fileBox.hidden=true;extra.hidden=true
  right.append(workload,geo,barriers,run,msg)
  const dlpFields=document.createElement('div')
  compared.before(dlpFields)
@@ -1387,13 +1484,13 @@ function simpleView(){
    if(!batch)geo.open=false
    puntos.nextElementSibling.hidden=!batch
    workloadText.textContent=lessonMode?'Caso académico con supuestos sin verificar.':'Valores iniciales de ejemplo. Sustitúyelos por los de tu sala.'
-   methodText.textContent=mapMode?'El mapa de radiación dispersa es un gráfico del fabricante con curvas alrededor del tomógrafo. Ubica el punto que quieres proteger y escribe su lectura en µGy por rotación. Si no tienes el mapa, usa A o B según los datos disponibles.':ct?'Cuenta cada adquisición helicoidal con estos parámetros. Por ejemplo, 10 estudios con dos fases iguales son 20 adquisiciones. Si cambia la técnica, registra cada fase por separado.':'DLP significa producto dosis-longitud. Usa el DLP total medio por examen, contando cada fase una sola vez.'
+
    syncDLP();moveZone()
    run.textContent='Calcular'
    onePrint.hidden=batch||puntos.children.length<2;pickTC.parentElement.hidden=puntos.children.length<=1
    const current=!!lastTC.length&&document.body.classList.contains('calculated')
    reviewTC.hidden=toolsBox.hidden=!current;more.hidden=!current||!batch
-   intro.hidden=current
+   intro.hidden=true
    if(current&&left.firstElementChild!==reviewTC)left.prepend(reviewTC)
 
    if(!current)memory.classList.remove('show')
