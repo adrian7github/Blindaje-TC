@@ -1312,7 +1312,7 @@ function explainErrorTC(){
    if(!scan){
     if(+b.value>1)return issue(b,prefix+'La ocupación T no puede superar 1.')
     const max=m.selectedIndex?300:3
-    if(!z.value||z.valueAsNumber<0||z.valueAsNumber>max)return issue(z,prefix+(z.value?z.value+' mm de '+m.value.toLowerCase()+' queda fuera del intervalo. ':'')+'Para '+m.value.toLowerCase()+' se admiten de 0 a '+max+' mm. Corrige el dato o pulsa «Omitir comprobación».')
+    if(!z.value||z.valueAsNumber<0||z.valueAsNumber>max)return issue(z,prefix+(z.value?'Espesor fuera de intervalo ('+z.value+' mm). ':'')+'Para '+m.value.toLowerCase()+' se admiten de 0 a '+max+' mm. Corrige el dato o pulsa «Omitir comprobación».')
    }
   }
  }
