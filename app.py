@@ -18,12 +18,10 @@ st.title("Blindajes en tomografía computarizada")
 from streamlit.components.v1 import declare_component
 
 editor = declare_component("editor_tc", path=str(ROOT / "editor"))
-work, review = st.tabs(["Calculadora y memoria", "Contraste Python"])
-with work:
-    enviado = editor(key="tc", default=None)
-    with st.expander("Ayuda para guardar e imprimir"):
-        st.write("Guarde el JSON antes de cerrar. Si el navegador bloquea la impresión integrada, abra el proyecto en la versión HTML.")
-with review:
+revision = st.query_params.get("revision") == "1"
+enviado = editor(key="tc", default=None, revision=revision)
+if revision:
+    st.header("Revisión numérica independiente")
     st.caption(
         "La revisión usa una copia. Los cambios posteriores requieren un nuevo envío desde la calculadora."
     )
