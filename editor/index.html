@@ -76,7 +76,7 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
  #eqTC label{display:none}}
  </style>
  <header id=hero><h1>CALC-TC</h1>
- <p>Elige el método, completa los datos y pulsa Calcular.</p></header>
+ <p>Elige un método de cálculo y completa los datos de tu sala.</p></header>
  <div id=chooser>
  <details><summary>Guía para elegir la ruta</summary>
  <p><b>A · CTDI₁₀₀</b> para series helicoidales con índice periférico normalizado, longitud, pitch y mAs reales por rotación.</p>
@@ -166,7 +166,7 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 </details></div></div><div id=review aria-live=polite></div></section>
 <section id=demand><small>PLANIFICACIÓN</small><h2>Producción y crecimiento</h2><label style="display:flex;gap:8px"><input style="width:auto" type=checkbox id=projectOn>Simular demanda e incluir el anexo en la memoria</label>
 <div id=scenarioFields hidden><p>Introduzca la producción agregada del período o deje el total vacío para usar la carga semanal. La distribución se calcula a partir de las filas activas. Compruebe que representen la actividad del período. Los valores del ejemplo son ilustrativos.</p>
-<label><span id=volumeLabel></span><input id=volume type=number></label><label>Días del período<input id=periodDays type=number value=30></label><label>Crecimiento anual (%)<input id=growth type=number step=any value=5></label><label>Horizonte (años)<input id=horizon type=number value=5></label></div><div id=scenarioView aria-live=polite></div></section><section id=comparePanel><h2>Comparar CTDI₁₀₀ con DLP</h2>Complete el DLP opcional por serie en cada fila de CTDI₁₀₀. Use la misma adquisición, fantoma y tensión. La comparación reutiliza las series y barreras de esta ruta. La pestaña DLP por examen conserva su propia carga.<div id=compared></div></section>
+<label><span id=volumeLabel></span><input id=volume type=number></label><label>Días del período<input id=periodDays type=number value=30></label><label>Crecimiento anual (%)<input id=growth type=number step=any value=5></label><label>Horizonte (años)<input id=horizon type=number value=5></label></div><div id=scenarioView aria-live=polite></div></section><section id=comparePanel><h2>Comparar CTDI₁₀₀ con DLP</h2>El DLP es el producto dosis-longitud. Solo si deseas contrastar los dos métodos, introduce el DLP de cada serie para la misma adquisición, fantoma y tensión. Los resultados principales siguen usando CTDI₁₀₀. Deja estos datos en blanco para omitir la comparación.<div id=compared></div></section>
 <details class=groupTC><summary>Fundamentos y alcance de los modelos de cálculo</summary><section>
 Mapa manual (§ 5.6.2) · K en el punto = Σ lectura (µGy/rotación) × rotaciones/sem × (mAs clínicos / mAs de referencia) / 1000. El cociente solo se aplica con el mismo kVp y ancho de haz. Sin interpolación espacial. Las barreras del mapa se guardan por separado durante esta sesión.<p>NCRP Report 147 (2004), ecs. 5.6 y 5.10 y figuras A.2–A.3. CTDI₁₀₀ · K₁ = Σ N κ (L/pitch) mAs nCTDI₁₀₀, con κ de 0,0003 cm⁻¹ para cuerpo y 0,00009 cm⁻¹ para cabeza.<p>DLP · K₁ = Σ N · DLP · k, con k = 0,00036 cm⁻¹ para cuerpo (incluye 1,2) y 0,00009 cm⁻¹ para cabeza. K(d) = K₁ · (1 m/d)². B = mín(1, P/(T · K(d))). 
 <p>Archer inversa · x = ln[(B⁻ᵞ + β/α)/(1 + β/α)]/(αγ). Parámetros en orden α, β (mm⁻¹) y γ (adimensional).</p><div id=coef></div>
@@ -247,6 +247,62 @@ section{padding:14px 18px;margin:12px 0}
 body [hidden]{display:none!important}
 @media(max-width:650px){#protocolos article>label,#puntos article>label{flex-basis:44%}section{padding:10px}}
 }
+</style><style>
+@media screen{
+ #tcDesk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin:12px auto}
+ #tcInputs,#tcResults{min-width:0}
+ #tcResults{display:flex;flex-direction:column;gap:7px}
+ #tcResults>.groupTC{margin:0}
+ #tcResults #reviewTC{margin:0 0 6px;overflow-wrap:anywhere}
+ #tcResults #batchTC{overflow:auto}
+ #tcResults #batchTC table{font-size:13px}
+ #tcResults #batchTC td,#tcResults #batchTC th{padding:5px 3px;white-space:normal}
+ #tcResults #onePrint{margin-top:8px}
+ #tcIntro,#eqResult{padding:17px 20px;background:#eff7f6;border-radius:12px;border:1px solid #daeae7}
+ #tcIntro p,#workloadText{font-size:14px;margin:5px 0}
+ #methodText{border-top:1px solid #c7ddda;padding-top:10px;color:#345662}
+ #tcInputs h2{margin:0 0 6px}
+ #tcInputs #workload,#tcInputs #barriers{margin:0 0 8px;padding:0}
+ #tcInputs #protocolos article,#tcInputs #puntos article,#eqInputs{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:12px}
+ #tcInputs #protocolos article>label,#tcInputs #puntos article>label,#eqInputs label,#tcInputs #barriers>label{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:9px;align-items:center;margin:0;flex:none;font-size:14px}
+ #tcInputs #barriers>label{padding:3px 12px}
+ #tcInputs select,#tcInputs input,#eqInputs select,#eqInputs input{width:100%;min-width:0}
+ #tcInputs #protocolos article>button,#tcInputs #puntos article>button{align-self:flex-end}
+ #tcInputs #protocolos article>.compareOnly{display:none!important}
+ #tcInputs .zoneChoice{margin-top:3px}
+ #tcInputs .zoneChoice small{display:block}
+ #tcInputs #protocolos+section{overflow:auto}
+ #tcInputs #runTC{margin:6px 0}
+ #tcInputs .groupTC{margin-bottom:15px}
+ #project{padding:8px;border:none}
+ #tcResults #openLesson{background:#096b61}
+ #tcResults #classExample>summary{font-weight:650;color:#08635a}
+ #chooser{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:20px;align-items:center}
+ #modes{margin:0;gap:6px 13px}#chooser>label{margin:0}
+ #modes label{font-size:13px}
+ .mobileHint{display:none}
+ body.equivTC #chooser{display:block}
+ body.equivTC #eqTC{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ #eqTC>p,#eqTC>h2{grid-column:1/-1;margin:4px 0}
+ #eqResult{grid-row:3;grid-column:1;min-width:0}
+ #eqInputs{grid-row:3;grid-column:2;min-width:0}
+ #eqResult h3{margin-top:0}
+ #classExample>div{margin:9px 0 0!important}
+ #tcResults #project>h2{display:none}
+ #tcResults #lessonStatus{font-size:13px}
+ #tcInputs .readings label{display:block}
+ @media(max-width:800px){
+ #tcDesk,#chooser,body.equivTC #eqTC{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+ #tcInputs,#eqInputs{order:-1}
+ #tcIntro>p:first-of-type{display:none}.mobileHint{display:block}
+ #tcResults #reviewTC{order:-1}
+ }
+}
+@media print{
+ body.singlePrint>#tcDesk,body.singlePrint #tcResults{display:block!important}
+ body.singlePrint #tcInputs,body.singlePrint #tcResults>:not(#reviewTC){display:none!important}
+ body.singlePrint #tcResults>#reviewTC{display:block!important}
+}
 </style><script>
 const curves={120:[[2.246,5.73,.547],[.0383,.0142,.658]],140:[[2.009,3.99,.342],[.0336,.0122,.519]]}
 let ct=true,mapMode=false,sets=[null,null,null],points=[null,null],seq=0
@@ -265,7 +321,8 @@ function syncMap(){
 function add(scan,name='',n='',v='',p='',head=false,pitch='',mas='',norm='',detached=false){
 let row=document.createElement('article')
 let field=(s,x)=>'<label>'+s+'<input type=number step=any value="'+x+'"></label>'
-row.innerHTML='<label>Nombre<input maxlength=35 value="'+name+'"></label>'+(scan?'<label>Referencia<select><option>Cuerpo</option><option '+(head?'selected':'')+'>Cabeza</option></select></label>'+field(ct?'Series/sem':'Exámenes/sem',n)+(ct?field('Longitud (cm)',v)+field('Pitch',pitch)+field('mAs/rotación',mas)+field('nCTDI₁₀₀ (mGy/mAs)',norm)+field('DLP opcional (mGy·cm/serie)',''):field('DLP (mGy·cm)',v)):field('Distancia (m)',n)+field('T (0 < T ≤ 1)',v)+field('P (mGy/sem)',p)+'<br><label>Material existente<select><option>Plomo</option><option>Concreto</option></select></label>'+field('Espesor (mm)',0))+' <button onclick="this.parentNode.remove();calc()">Quitar</button><div></div>'
+row.innerHTML='<label>'+(scan?'Protocolo':'Barrera o área')+'<input maxlength=35 value="'+name+'"></label>'+(scan?'<label>Fantoma de referencia<select><option>Cuerpo</option><option '+(head?'selected':'')+'>Cabeza</option></select></label>'+field(ct?'Series por semana':'Exámenes por semana',n)+(ct?field('Longitud (cm)',v)+field('Pitch',pitch)+field('mAs/rotación',mas)+field('nCTDI₁₀₀ (mGy/mAs)',norm)+field('DLP opcional (mGy·cm/serie)',''):field('DLP (mGy·cm)',v)):field('Distancia al punto (m)',n)+field('Ocupación T (0 < T ≤ 1)',v)+field('Objetivo P (mGy/sem)',p)+'<br><label>Material existente<select><option>Plomo</option><option>Concreto</option></select></label>'+field('Espesor existente (mm)',0))+' <button onclick="this.parentNode.remove();calc()">Quitar</button><div></div>'
+if(scan&&ct&&!mapMode)row.querySelectorAll('input')[6].parentElement.classList.add('compareOnly')
 if(!scan){
  const box=document.createElement('span')
  box.innerHTML='<button type="button">Controlada · 0,10</button> <button type="button">No controlada · 0,02</button> <small class="zoneDesc"></small>'
@@ -1018,7 +1075,7 @@ function presentTC(){
  rows.forEach(([name,K,B,pb,con,tr,res,ratio])=>line([name,K.toPrecision(5),B.toPrecision(5),mm(pb,0),mm(con,1),ratio>1?'Supera P':'Dentro de P'],'td'))
  Array.from(table.rows).slice(1).forEach((row,j)=>{
  const btn=document.createElement('button');btn.type='button';btn.textContent=row.cells[0].textContent
- btn.title='Abrir ficha individual';btn.onclick=()=>{pickTC.selectedIndex=j;modes.querySelector('[value=single]').checked=true;expandSteps=true;presentTC();reviewTC.scrollIntoView()}
+ btn.title='Abrir ficha individual';btn.onclick=()=>{pickTC.selectedIndex=j;modes.querySelector('[value=single]').checked=true;expandSteps=true;presentTC();modes.dispatchEvent(new Event('input'));reviewTC.scrollIntoView()}
  row.cells[0].replaceChildren(btn)
  })
  title.insertAdjacentText('afterend','Seleccione el nombre de una barrera para revisar su cálculo.')
@@ -1037,7 +1094,7 @@ function presentTC(){
  line('p','Espesores totales alternativos · NCRP 147 · Borrador para revisión independiente.')
  if(lessonMode)line('p',lessonNote)
  explainTC(idx)
- if(rows.length>1){const back=document.createElement('button');back.type='button';back.textContent='Ver todas las barreras';back.onclick=()=>{modes.querySelector('[value=batch]').checked=true;presentTC();reviewTC.scrollIntoView()};oneTC.append(back)}
+ if(rows.length>1){const back=document.createElement('button');back.type='button';back.textContent='Ver todas las barreras';back.onclick=()=>{modes.querySelector('[value=batch]').checked=true;presentTC();modes.dispatchEvent(new Event('input'));reviewTC.scrollIntoView()};oneTC.append(back)}
 }
 for(const el of [modes,eqTC,pickTC])el.addEventListener('input',e=>{e.stopPropagation();presentTC()})
 onePrint.onclick=()=>{document.body.classList.add('singlePrint');window.print()}
@@ -1063,8 +1120,7 @@ continue
 if(a.tagName=='SELECT'){
 let k=ct?loadCT(b.value,a.selectedIndex,c.value,m.value,z.value,h.value):loadDLP(b.value,a.selectedIndex,c.value)
 if(ct){
- let optional=row.querySelectorAll('input')[6]
- if(optional.validity.badInput||(optional.value&&!(optional.valueAsNumber>0)))valid=false
+
 }
 if(ct && !(m.value>0 && z.value>0 && h.value>0))valid=false
 if(!(Number.isSafeInteger(+b.value)&&b.value>0&&c.value>0&&k>0&&isFinite(k)))valid=false
@@ -1112,8 +1168,8 @@ info.textContent=x+' mm de '+(i?'concreto':'plomo')+' · Transmisión existente 
 info.textContent+=sameExtra(i,x,pb,con);r.append(info);out.append(r)}
 }
 function load(){
- if(ct){add(true,'Cuerpo',60,50,'',false,1.35,250,.138);add(true,'Cabeza',40,20,'',true,1,300,.223)}
- else{add(true,'Cuerpo',150,770);add(true,'Cabeza',30,1680,'',true)}
+ if(ct){add(true,'Abdomen',60,50,'',false,1.35,250,.138)}
+ else{add(true,'Abdomen',150,770)}
 }
 let lessonMode=false,previousTC=null;let active=0
 document.oninput=e=>{
@@ -1231,20 +1287,77 @@ function simpleView(){
  run.type='button';run.id='runTC';run.textContent='Calcular'
  const msg=document.createElement('p');msg.id='runMessage';msg.setAttribute('role','status')
  reviewTC.before(run,msg)
+ const desk=document.createElement('div'),left=document.createElement('div'),right=document.createElement('div'),intro=document.createElement('div')
+ desk.id='tcDesk';left.id='tcResults';right.id='tcInputs';intro.id='tcIntro'
+ help.before(desk);desk.append(left,right)
+ const example=project.querySelector('div')
+ const caseTC=fold('Caso académico · Tomógrafo en sótano',[example],desk)
+ caseTC.id='classExample'
+ project.querySelector('h2').textContent='Guardar o recuperar datos'
+ project.querySelector('#msg').textContent='Guarda un archivo JSON para continuar otro día. Para recuperarlo, elige Abrir proyecto. La imagen del mapa se carga por separado.'
+ fileBox.querySelector('summary').textContent='Guardar o abrir un proyecto (JSON)'
+ const workloadText=document.createElement('p')
+ workloadText.id='workloadText';protocolos.before(workloadText)
+ const methodText=document.createElement('p')
+ methodText.id='methodText'
+ const moveZone=()=>{for(const row of puntos.children){
+  const span=row.querySelector('span:has(.zoneDesc)')
+  if(span)span.classList.add('zoneChoice')
+ }}
+ intro.innerHTML='<h2>Resultados</h2><p>Completa los datos de la derecha y pulsa <b>Calcular</b>.</p>'
+ const mobileHint=document.createElement('p');mobileHint.className='mobileHint';mobileHint.textContent='Completa los datos y pulsa Calcular para ver los resultados.'
+ intro.append(mobileHint,methodText)
+ left.append(intro,reviewTC,toolsBox,caseTC,fileBox,help)
+ right.append(workload,geo,barriers,run,msg)
+ const dlpFields=document.createElement('div')
+ compared.before(dlpFields)
+ function syncDLP(){
+  comparePanel.parentElement.hidden=!ct
+  if(!ct){dlpFields.replaceChildren();return}
+  const src=[...protocolos.children].map(row=>row.querySelectorAll('input')[6])
+  if(src.length!==dlpFields.children.length||src.some((input,j)=>dlpFields.children[j].origin!==input)){
+   dlpFields.replaceChildren()
+   src.forEach((input,j)=>{
+    const label=document.createElement('label'),proxy=document.createElement('input')
+    label.origin=input;proxy.type='number';proxy.step='any';proxy.min='0';proxy.placeholder='Opcional'
+    proxy.oninput=e=>{e.stopPropagation();input.value=proxy.value;input.dispatchEvent(new Event('input',{bubbles:true}))}
+    label.append(document.createTextNode(''),proxy);dlpFields.append(label)
+   })
+  }
+  src.forEach((input,j)=>{
+   const label=dlpFields.children[j],proxy=label.lastChild
+   label.firstChild.nodeValue=(protocolos.children[j].querySelector('input').value||'Serie '+(j+1))+' · DLP (mGy·cm/serie)'
+   if(document.activeElement!==proxy)proxy.value=input.value;proxy.setCustomValidity(proxy.value&&!(proxy.valueAsNumber>0)?'El DLP debe ser positivo.':'');label.title=proxy.validationMessage
+  })
+ }
+ const eqInputs=document.createElement('div'),eqResult=document.createElement('div')
+ eqInputs.id='eqInputs';eqResult.id='eqResult'
+ eqInputs.append(...eqTC.querySelectorAll('label'))
+ eqResult.append(eqBody,eqPrint)
+ eqTC.append(eqInputs,eqResult)
+ const eqTitle=document.createElement('h3');eqTitle.textContent='Resultado';eqResult.prepend(eqTitle)
  const refresh=()=>{
-   geo.hidden=templatesBox.hidden=mapMode
+   templatesBox.hidden=mapMode
    const batch=modes.querySelector(':checked').value==='batch'
+   geo.hidden=mapMode||!batch
+   if(!batch)geo.open=false
    puntos.nextElementSibling.hidden=!batch
+   workloadText.textContent=mapMode?'Añade los mapas que usarás en el cálculo.':'Registra solo los protocolos que se realizan en la sala. Usa + Protocolo para añadir otro.'
+   methodText.textContent=mapMode?'Mapa del fabricante. Introduce la lectura correspondiente a cada punto.':ct?'CTDI₁₀₀ · Elige el fantoma de referencia de cada serie. Cabeza y cuerpo son alternativas. Si realizas ambos tipos de estudio, añade los dos.':'DLP significa producto dosis-longitud. Usa el DLP total medio por examen, contando cada fase una sola vez.'
+   syncDLP();moveZone()
    run.textContent='Calcular'
    pickTC.parentElement.hidden=puntos.children.length<=1
    const current=!!lastTC.length&&document.body.classList.contains('calculated')
    reviewTC.hidden=more.hidden=toolsBox.hidden=!current
+   intro.hidden=current
+   if(current&&left.firstElementChild!==reviewTC)left.prepend(reviewTC)
+   if(lessonMode&&caseTC.open&&current)caseTC.open=false
    if(!current)memory.classList.remove('show')
  }
  window.resetFormTC=()=>{
    const done=document.body.classList.contains('calculated')
    document.body.classList.remove('calculated')
-   if(done)msg.textContent='Cambiaste los datos. Pulsa Calcular para actualizar.'
+   msg.textContent=done?'Cambiaste los datos. Pulsa Calcular para actualizar.':''
    refresh()
  }
  run.onclick=()=>{
@@ -1255,15 +1368,15 @@ function simpleView(){
    requestAnimationFrame(()=>reviewTC.scrollIntoView({block:'nearest'}))
   }else{
    msg.textContent=out.textContent||'Revisa la carga y las barreras.'
-   if(!readyPlan&&!mapMode&&linkedAny()){geo.open=true;msg.textContent=measure.textContent}
+   if(!readyPlan&&!mapMode&&linkedAny()){modes.querySelector('[value=batch]').checked=true;geo.hidden=false;geo.open=true;msg.textContent=measure.textContent}
   }
  }
  modes.addEventListener('input',refresh)
  const btn=document.createElement('button')
  btn.type='button';btn.id='runEq';btn.textContent='Calcular equivalencia'
- eqBody.before(btn);eqBody.hidden=eqPrint.hidden=true
+ eqInputs.append(btn);eqBody.hidden=eqPrint.hidden=true
  for(const field of eqTC.querySelectorAll('input,select'))field.addEventListener('input',()=>{eqBody.hidden=eqPrint.hidden=true})
- btn.onclick=()=>{updateEquivTC();eqBody.hidden=false;eqPrint.hidden=eqPrint.disabled}
+ btn.onclick=()=>{updateEquivTC();eqBody.hidden=false;eqPrint.hidden=eqPrint.disabled;eqResult.scrollIntoView({block:'nearest'})}
  if(typeof sendPy!=='undefined'){sendPy.hidden=true;sent.hidden=true}
  refresh()
 }
