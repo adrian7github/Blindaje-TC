@@ -1349,12 +1349,12 @@ function simpleView(){
  documento.hidden=true
  documento.nextElementSibling.hidden=true
  pdf.nextElementSibling.hidden=true
+ extra.after(toolsBox)
  toolsBox.append(pdf,onePrint)
  pdf.textContent='Imprimir / Guardar memoria de cálculo (PDF)'
  onePrint.textContent='PDF de la barrera seleccionada'
  const more=fold('Detalle de todas las barreras',[out],out)
  reviewTC.after(more)
- extra.after(toolsBox)
  more.id='allDetails'
  const run=document.createElement('button')
  run.type='button';run.id='runTC';run.textContent='Calcular'
