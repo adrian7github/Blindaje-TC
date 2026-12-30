@@ -90,13 +90,12 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
  <label><input type=radio name=modeTC value=batch>Lote de barreras</label> <label><input type=radio name=modeTC value=diagram>Plano estándar</label>
  <label><input type=radio name=modeTC value=eq>Equivalencia de materiales</label></fieldset></div>
  <section id=eqTC hidden><h2>Equivalencia de materiales · TC</h2>
- <p>Calcule qué espesor del otro material produce la misma transmisión de radiación secundaria. Esta consulta es independiente del proyecto y de su carga semanal.</p>
  <label>Tensión (kVp)<select id=eqKV><option>120</option><option>140</option></select></label>
- <label>Material de origen<select id=eqSource><option>Plomo</option><option>Concreto estándar</option></select></label>
+ <label>Material de origen<select id=eqSource><option>Plomo</option><option>Concreto estándar</option><option>Acero 302</option><option>Vidrio plano</option><option>Placa de yeso</option></select></label>
  <label>Espesor de origen (mm)<input id=eqMM type=number min=0 step=any value=1></label>
  <div id=eqBody aria-live=polite></div>
  <button type=button id=eqPrint onclick="print()">Imprimir equivalencia / PDF</button>
- <p>Curvas de TC · NCRP 147, figuras A.2 y A.3. Intervalo del programa de 0 a 3 mm de plomo y de 0 a 300 mm de concreto. Cada material se evalúa por separado. Esta equivalencia teórica no acredita la suficiencia de una barrera.</p></section>
+</section>
  <div id=seriesStats><div>Método<span></span></div><div>Tensión<span></span></div><div>Puntos evaluados<span></span></div><div>Superan el objetivo<span></span></div></div>
 <nav><a href="#project">Proyecto</a><a href="#workload">Carga</a><a id=navPlan href="#plan">Plano</a><a href="#barriers">Barreras</a><a href="#reviewTC">Resultados</a><a href="#design">Espesores</a><a href="#demand">Demanda</a><a href="#materials">Biblioteca</a><a href="#mortar">Mortero</a><a href="#brick">Ladrillo</a><a href="#ecuador">Ecuador</a><a href="#documento">Memoria</a></nav>
 <aside>Ejercicio de cálculo. Sin validación para obra o licenciamiento. Las cargas iniciales de CTDI y DLP proceden de NCRP 147. El mapa usa datos ficticios, sin relación con el hospital.</aside>
@@ -406,7 +405,49 @@ body.drawLayout #puntos{display:none}
 .tcMeasure label,.tcMeasure select,.tcMeasure input{display:block;width:100%;margin:8px 0}
 .tcMeasure button[type=submit]{background:#00695f;color:white}
 @media(max-width:850px){#roomEntry .tcSketch{grid-template-columns:1fr}#roomEntry .tcRail{flex-direction:row;padding:0}}
-</style><script>
+</style><style>
+body.equivTC #eqTC{display:flex;flex-direction:column;gap:16px;padding:clamp(12px,2vw,24px);color:#193348}
+#eqTC>h2{font-size:23px;margin:0}
+#eqTC #eqInputs{order:0;display:grid;grid-template-columns:1.1fr 1.7fr 1.3fr 1.6fr;align-items:end;padding:0;gap:14px}
+#eqTC #eqInputs label{display:flex;align-items:stretch;flex-direction:column;gap:7px;font-size:15px;font-weight:600}
+#eqTC #eqInputs :is(input,select,button){height:46px;margin:0;font-size:16px}
+#eqTC #eqResult{padding:0;border:0;background:white;min-width:0}
+#eqTC #eqResult>h3{display:none}
+#eqTC #eqBody[hidden],#eqTC #eqPrint[hidden]{display:none!important}
+#eqTC .eqOrigin{font-size:20px;margin:10px 0 4px}
+#eqTC .eqExplain,#eqTC .eqRef{font-size:15px;line-height:1.45;color:#445e6b;margin:4px 0}
+#eqTC .eqPart{margin:16px 0;border:1px solid #ccdcde;border-radius:12px;overflow:hidden;break-inside:avoid}
+#eqTC .eqPart>p{padding:0 16px}
+#eqTC .eqHead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:14px 17px;background:#eef7f6;gap:8px}
+#eqTC h4{font-size:19px;margin:0;color:#134441}
+#eqTC .eqValue{text-align:right;color:#075e58;font-size:15px;font-variant-numeric:tabular-nums}
+#eqTC .eqValue b{font-size:20px}
+#eqTC table{width:100%;display:table;margin:0;border-collapse:collapse;table-layout:auto;font-variant-numeric:tabular-nums}
+#eqTC table :is(td,th){border:0;border-top:1px solid #e0e9ea;background:white;text-align:right;padding:12px 16px;font-size:16px;white-space:normal;color:#284150}
+#eqTC table th:first-child{text-align:left;font-weight:600}
+#eqTC table thead th{background:#f7f9fa;color:#405767;font-size:15px}
+#eqTC tr:not(.eqFrom) td:nth-child(2){font-size:18px;font-weight:700;color:#00675f}
+#eqTC .eqFrom span{font-size:13px;margin-left:8px;color:#46636b;font-weight:400}
+#eqTC .eqMethod{font-size:16px;margin:14px 0}
+#eqTC #eqPrint{font-size:16px}
+@media screen and (max-width:820px){#eqTC #eqInputs{grid-template-columns:1fr 1fr}#eqTC table :is(td,th){padding:10px 6px}}
+@media screen and (max-width:620px){
+#eqTC #eqInputs{grid-template-columns:1fr}
+#eqTC .eqValue{text-align:left}
+#eqTC table,#eqTC tbody{display:block}
+#eqTC thead{display:none}
+#eqTC tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px;border-top:1px solid #ccdedd}
+#eqTC table tbody :is(td,th){border:0;text-align:left;padding:4px;font-size:15px;overflow-wrap:anywhere}
+#eqTC th[scope=row]{grid-column:span 2;align-self:center}
+#eqTC td:before{content:attr(data-label);display:block;color:#4a6673;font-size:12px;font-weight:400}}
+@media print{
+body.equivTC #eqTC{display:block!important;padding:0;font-family:"Times New Roman",serif}
+#eqTC #eqInputs,#eqTC #eqPrint,#eqTC .eqMethod summary{display:none!important}
+#eqTC table :is(td,th),#eqTC .eqHead{padding:6px 9px;font-size:12pt}
+#eqTC .eqPart{margin:9px 0}
+#eqTC .eqMethod{border:0;font-size:12pt;line-height:1.5}}
+</style>
+<script>
 const curves={120:[[2.246,5.73,.547],[.0383,.0142,.658]],140:[[2.009,3.99,.342],[.0336,.0122,.519]]}
 let ct=true,mapMode=false,sets=[null,null,null],points=[null,null],seq=0
 upload.onchange=()=>{if(preview.src)URL.revokeObjectURL(preview.src);preview.hidden=!upload.files.length;if(!preview.hidden)preview.src=URL.createObjectURL(upload.files[0])}
@@ -1141,23 +1182,66 @@ function updatePair(valid,C){
  return [show(a),show(b),Number.isFinite(a+b)&&Math.max(a,b)<=limit?delta(b-a,n):'—']
  })]))
 }
-function equivalentTC(v,i,x){
- const curvesTC=curves[v],limit=[3,300]
- if(!Number.isFinite(x)||x<0||x>limit[i])return null
- const B=transmission(x,curvesTC[i])
- const y=thickness(B,curvesTC[1-i])
- return {B,y:y<=limit[1-i]?y:null}
+const eqNames=['Plomo','Concreto estándar','Acero 302','Vidrio plano','Placa de yeso']
+function eqModels(v,i,x){
+ if(!curves[v]||!Number.isInteger(i)||!eqNames[i]||!Number.isFinite(x)||x<0)return []
+ const models=[]
+ function build(title,source,coeff,limits){
+  const B=x<=limits[i]?transmission(x,coeff[i]):null
+  const rows=coeff.map((params,j)=>{
+   const y=B===null?null:j===i?x:thickness(B,params)
+   return {j,params,limit:limits[j],y:y===null||y>limits[j]*(1+1e-12)?null:Math.min(y,limits[j])}
+  })
+  models.push({title,source,B,rows,limit:limits[i]})
+ }
+ if(i<2)build('Radiación secundaria de TC','NCRP 147 (2004) · Figuras A.2 y A.3',curves[v],[3,300])
+ const pair=v==120?[[2.228,7.987,.439],[.042,.060,.417]]:[[2.317,7.601,.550],[.038,.055,.478]]
+ build('Dispersión del paciente','Edwards (2025) · Tabla 4 · Sin fuga del tubo',[...pair,...edwardsData[v]],[3.6,200,30,200,100])
+ return models
 }
 function updateEquivTC(){
  const i=eqSource.selectedIndex,v=eqKV.value,x=eqMM.valueAsNumber
- const r=equivalentTC(v,i,x)
- eqBody.replaceChildren();eqPrint.disabled=!r||r.y===null
- if(!r){eqBody.textContent='Introduzca un espesor de 0 a '+(i?300:3)+' mm.';return}
- const line=(tag,t)=>{let e=document.createElement(tag);e.textContent=t;eqBody.append(e)}
- line('p',v+' kVp · '+eqSource.value+' · '+x+' mm · B = '+r.B.toPrecision(7))
- line('strong',r.y===null?'Equivalencia fuera de la curva disponible':Number(r.y.toPrecision(7))+' mm de '+(i?'plomo':'concreto estándar'))
- line('p','Archer · B(x) = [(1 + β/α) exp(αγx) − β/α]^(−1/γ). Para el destino se invierte la curva a igual B.')
- curves[v].forEach(([a,b,g],j)=>line('p',(j?'Concreto':'Plomo')+' · α = '+a+' mm⁻¹ · β = '+b+' mm⁻¹ · γ = '+g))
+ const models=eqModels(v,i,x)
+ const num=(n,d=7)=>Number(n.toPrecision(d)).toString().replace('.',',')
+ const put=(parent,tag,txt,cls='')=>{
+  const node=document.createElement(tag);node.className=cls;node.textContent=txt;parent.append(node);return node
+ }
+ eqBody.replaceChildren();eqPrint.disabled=!models.some(m=>m.B!==null)
+ if(!models.length){put(eqBody,'p','Ingresa un espesor en milímetros mayor o igual a cero.');return}
+ put(eqBody,'h3',eqNames[i]+' · '+String(x).replace('.',',')+' mm · '+v+' kVp','eqOrigin')
+ if(models.length>1)put(eqBody,'p','Cada modelo tiene su propia transmisión B. Compara los espesores dentro de cada tabla.','eqExplain')
+ for(const m of models){
+  const part=put(eqBody,'div','','eqPart')
+  const head=put(part,'div','','eqHead')
+  const title=put(head,'div','')
+  put(title,'h4',m.title);put(title,'div',m.source,'eqRef')
+  if(m.B===null){
+   put(part,'p','La curva de '+eqNames[i].toLowerCase()+' llega hasta '+num(m.limit)+' mm. No hay una equivalencia exacta para el espesor ingresado.')
+   continue
+  }
+  const summary=put(head,'div','','eqValue')
+  put(summary,'b','B = '+num(m.B,8))
+  put(summary,'div',num(m.B*100,5)+' % de transmisión')
+  const table=put(part,'table','')
+  const thead=table.createTHead().insertRow()
+  for(const name of ['Material','Espesor (mm)','α (mm⁻¹)','β (mm⁻¹)','γ'])put(thead,'th',name).scope='col'
+  const body=table.createTBody()
+  for(const row of [m.rows[i],...m.rows.filter(r=>r.j!==i)]){
+   const tr=body.insertRow()
+   const name=put(tr,'th',eqNames[row.j]);name.scope='row'
+   if(row.j===i){tr.className='eqFrom';put(name,'span','Origen')}
+   const cells=[row.y===null?'> '+num(row.limit):row.j===i?String(x).replace('.',','):num(row.y),...row.params.map(q=>num(q))]
+   cells.forEach((val,k)=>{const cell=tr.insertCell();cell.textContent=val;cell.dataset.label=thead.cells[k+1].textContent})
+  }
+  if(m.rows.some(r=>r.y===null))put(part,'p','El signo > indica que se necesita más espesor del que cubre la curva.','eqRef')
+ }
+ if(!eqPrint.disabled){
+  const info=put(eqBody,'details','','eqMethod')
+  put(info,'summary','Ver procedimiento y referencias')
+  put(info,'p','B es la fracción del kerma incidente que atraviesa el material. Para obtener el kerma transmitido, multiplica el kerma incidente por B.')
+  put(info,'p','Modelo de Archer. B = [(1 + β/α) exp(αγx) − β/α]^(−1/γ). Para cada destino se calcula x = ln[(B^(−γ) + β/α)/(1 + β/α)]/(αγ). Se usan los coeficientes de su fila y B sin redondear.')
+  put(info,'p','NCRP 147, apéndice A, ecuación A.2 y figuras A.2 y A.3. Edwards, S. M. (2025), tabla 4. DOI 10.1007/s13246-024-01494-x. El vidrio plano es vidrio común. Las equivalencias teóricas no acreditan por sí solas la protección de la sala.')
+ }
 }
 let lastTC=[],extraTC=[]
 function stepsTC(series,readings,method){
@@ -1175,8 +1259,7 @@ let expandSteps=false
 // Edwards SM (2025), tables 1, 4. Patient scatter only. Maximum simulated thickness in mm.
 function scatterEdwardsTC(rows){
  if(mapMode)return []
- const table={120:[[.261,1.331,.419],[.043,.059,.444],[.016,.033,.583]],140:[[.229,1.396,.618],[.038,.055,.462],[.019,.029,1.012]]}
- return (table[kv.value]||[]).map((coeff,i)=>{
+ return (edwardsData[kv.value]||[]).map((coeff,i)=>{
   const limit=[30,200,100][i]
   return [['Acero 302','Vidrio plano','Placa de yeso'][i],rows.map(r=>{
    const x=thickness(r[2],coeff)
@@ -1184,6 +1267,7 @@ function scatterEdwardsTC(rows){
   }),coeff,limit]
  })
 }
+const edwardsData={120:[[.261,1.331,.419],[.043,.059,.444],[.016,.033,.583]],140:[[.229,1.396,.618],[.038,.055,.462],[.019,.029,1.012]]}
 function exportTC(kind){
  if(!lastTC.length||pdf.disabled)return
  const idx=Math.max(0,pickTC.selectedIndex), single=kind==='single', rows=lastTC.map((r,j)=>({r,j})).filter(o=>!single||o.j===idx)
@@ -2213,6 +2297,9 @@ function simpleView(){
  eqInputs.id='eqInputs';eqResult.id='eqResult'
  eqInputs.append(...eqTC.querySelectorAll('label'))
  eqResult.append(eqBody,eqPrint)
+ let foldEq=false
+ window.addEventListener('beforeprint',()=>{const d=eqBody.querySelector('details');foldEq=!!d&&!d.open;if(d)d.open=true})
+ window.addEventListener('afterprint',()=>{const d=eqBody.querySelector('details');if(d&&foldEq)d.open=false})
  eqTC.append(eqInputs,eqResult)
  const eqTitle=document.createElement('h3');eqTitle.textContent='Resultado';eqResult.prepend(eqTitle)
  const refresh=()=>{
