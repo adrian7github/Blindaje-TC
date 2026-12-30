@@ -87,7 +87,7 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
  <label>Modelo de cálculo<select id=route><option>A · CTDI₁₀₀ periférico</option><option>B · DLP por examen</option><option>C · Mapa de radiación dispersa</option></select></label>
  <fieldset id=modes><legend>Modalidad de cálculo</legend>
  <label><input type=radio name=modeTC value=single checked>Barrera individual</label>
- <label><input type=radio name=modeTC value=batch>Varias barreras (lote)</label>
+ <label><input type=radio name=modeTC value=batch>Lote de barreras</label> <label><input type=radio name=modeTC value=diagram>Plano estándar</label>
  <label><input type=radio name=modeTC value=eq>Equivalencia de materiales</label></fieldset></div>
  <section id=eqTC hidden><h2>Equivalencia de materiales · TC</h2>
  <p>Calcule qué espesor del otro material produce la misma transmisión de radiación secundaria. Esta consulta es independiente del proyecto y de su carga semanal.</p>
@@ -337,7 +337,34 @@ body [hidden]{display:none!important}
 
 }
 @media print{.metricsTC span,.thicknessTC span{display:inline-block;margin-right:10pt}#stepsTC{display:block!important}}
-@media screen{#memory .ecPdfOnly{display:none!important}}</style><script>
+@media screen{#memory .ecPdfOnly{display:none!important}}@media screen{
+body.lotLayout #tcDesk{display:flex;flex-direction:column;gap:18px}
+body.lotLayout #tcInputs{order:0}
+body.lotLayout #tcResults{order:1}
+body.lotLayout #tcResults #batchTC{overflow:visible}
+body.lotLayout #puntos,.tcCards,.tcSketch,body.lotLayout #protocolos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+body.lotLayout #puntos article,.tcCards>div,.tcSketch>div,body.lotLayout #protocolos article{min-width:0;margin:0;overflow-wrap:anywhere}
+body.lotLayout #puntos article[hidden]{display:none!important}
+body.lotLayout #puntos article>label,body.lotLayout #protocolos article>label{min-width:0;flex:auto}
+body.lotLayout #puntos{margin:12px 0;align-items:start}
+body.lotLayout #runTC{width:100%}
+body.drawLayout #puntos{grid-template-columns:1fr}
+body.drawLayout #puntos article>label{max-width:620px}
+.tcCards>div{border:1px solid #d6e3e3;padding:15px;border-radius:10px;background:white}
+.tcCards h3,.tcSketch h3,.sideTitle{font-size:16px;margin:4px 0 9px;color:#075e58}
+.tcCards small{display:block;color:#526577;margin:10px 0 3px}
+.pairTC{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:7px 0;border-bottom:1px solid #eef2f3}
+.pairTC strong{text-align:right;font-variant-numeric:tabular-nums}
+.tcCards details{margin-top:10px;font-size:14px}
+.tcCards summary{color:#00695f;font-weight:600}
+.tcSketch canvas{width:100%;height:auto;border-radius:12px;display:block}
+#roomEntry canvas{cursor:pointer}
+.wallControls{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;align-items:center}
+#tcInputs .wallControls select{width:auto;max-width:100%;padding:8px}
+.wallControls button{background:white;border:1px solid #aac8c7;color:#064e48;padding:9px;box-shadow:none}
+#tcResults .tcCards p,#roomEntry p,#batchTC>p{font-size:14px;line-height:1.45}
+@media(max-width:730px){body.lotLayout #puntos,.tcCards,.tcSketch,body.lotLayout #protocolos{grid-template-columns:1fr}body.lotLayout #tcResults #reviewTC{padding:10px}}
+}</style><script>
 const curves={120:[[2.246,5.73,.547],[.0383,.0142,.658]],140:[[2.009,3.99,.342],[.0336,.0122,.519]]}
 let ct=true,mapMode=false,sets=[null,null,null],points=[null,null],seq=0
 upload.onchange=()=>{if(preview.src)URL.revokeObjectURL(preview.src);preview.hidden=!upload.files.length;if(!preview.hidden)preview.src=URL.createObjectURL(upload.files[0])}
@@ -1088,6 +1115,11 @@ function exportTC(kind){
   if(x)add('Barrera existente: '+x+' mm de '+(i?'concreto':'plomo')+'. Kerma ponderado = '+fmt(res)+' mGy/sem. '+(ratio>1?'Supera P.':'Dentro del objetivo P.'))
  }
  add('Los espesores corresponden a materiales alternativos. Se calcula el espesor total de cada uno. Una barrera existente solo se evalúa si se ha indicado su espesor.')
+ if(groupMode()&&kind!=='txt'){
+ add('Croquis de la sala sin escala','page')
+ add('Vista aérea y vista lateral. Las medidas corresponden a los puntos ocupados.','drawing')
+ sketchData().forEach((r,j)=>add((j+1)+'. '+r.name+' — '+(r.kind?r.kind+' en ':'')+wallTitles[r.side]+', '+r.d))
+ }
  add('Carga de trabajo semanal','h')
  const labels=mapMode?['Mapa','Rotaciones/sem','mAs de referencia','mAs clínicos','kVp']:ct?['Adquisición','Fantoma','Adquisiciones/sem','Longitud (cm)','Pitch','mAs/rotación','nCTDI100 (mGy/mAs)']:['Examen','Fantoma','Exámenes/sem','DLP (mGy·cm)']
  for(const row of protocolos.children){
@@ -1150,6 +1182,13 @@ function makeTCpdf(blocks,date){
  page()
  const width=s=>ctx.measureText(s).width
  for(const [raw,k] of blocks){
+ if(k==='drawing'){
+  line(raw,72,y);y+=17
+  for(let j=0;j<2;j++){
+   ctx.save();ctx.translate(142,y);ctx.scale(.74,.74);sketchDraw(ctx,sketchData(),j);ctx.restore();y+=238
+  }
+  continue
+ }
  const heading=['title','page','h','sub'].includes(k)
  const s=raw.replace(/(\d) %/g,'$1\u00a0%').replace(/\s*\|\s*/g,', ').replace(/\s*·\s+/g,', ').replace(/  \/  /g,' — ').replace(/  +/g,' ').replace(/αγ/g,'α × γ')
  ctx.font=(heading?'bold ':'')+font
@@ -1236,10 +1275,162 @@ function explainTC(idx,target){
  line('p',x+' mm de '+(i?'concreto':'plomo')+' · B(x) = '+fmt(tr)+'. Kerma ponderado = '+fmt(K)+' × '+t+' × '+fmt(tr)+' = '+fmt(res)+' mGy/sem · '+fmt(100*ratio)+' % del objetivo P.')
  line('small','NCRP 147 · Sección 5.6 y figuras A.2 y A.3. Los cálculos usan valores sin redondear. Los porcentajes de aporte se redondean para su presentación.')
 }
+const wallTitles=['Pared 1','Pared 2','Pared 3','Pared 4','Techo','Piso']
+const groupMode=()=>['batch','diagram'].includes(modes.querySelector(':checked').value)
+const diagramMode=()=>modes.querySelector(':checked').value==='diagram'
+let groupOpen=false,groupRows=[null,null],individualRows=[null,null],chosenWall=0
+const wallRows=()=>Array.from(puntos.children)
+const wallDistance=r=>r&&+vals(r)[1]>0?String(+vals(r)[1]).replace('.',',')+' m':'—'
+function makeWall(i,kind,side){
+ const n=kind?wallRows().filter(r=>r.dataset.kind===kind).length+1:0
+ let name=kind?kind+' '+n:wallTitles[i]
+ while(wallRows().some(r=>vals(r)[0]===name))name+='*'
+ const row=add(false,name,'',1,.02,false,'','','',true)
+ row.dataset.side=String(side??i);row.dataset.kind=kind||''
+ const label=document.createElement('strong');label.className='sideTitle'
+ label.textContent=kind?name+' en '+wallTitles[side].toLowerCase():wallTitles[i]
+ row.prepend(label)
+ const remove=row.querySelector(':scope > button')
+ if(!kind&&i<4)remove.hidden=true
+ else remove.onclick=()=>{row.remove();chosenWall=side??0;calc()}
+ puntos.append(row)
+ return row
+}
+function initWalls(){
+ for(let i=0;i<4;i++)makeWall(i)
+}
+function modeChanged(){
+ const next=groupMode()
+ if(next!==groupOpen){
+ const key=+mapMode
+ if(next){
+ individualRows[key]=wallRows()
+ puntos.replaceChildren(...(groupRows[key]||[]))
+ if(!puntos.children.length)initWalls()
+ }else{
+ groupRows[key]=wallRows()
+ puntos.replaceChildren(...(individualRows[key]||[]))
+ if(!puntos.children.length)add(false,'Área',3,1,.02)
+ }
+ points[key]=wallRows();groupOpen=next;chosenWall=0
+ }
+ calc()
+}
+function sketchData(){
+ return wallRows().map(r=>({name:vals(r)[0],side:+r.dataset.side,kind:r.dataset.kind,d:wallDistance(r)}))
+}
+function sketchDraw(ctx,data,vertical,active=-1){
+ ctx.save()
+ ctx.fillStyle='#f3f8f8';ctx.fillRect(0,0,420,308)
+ ctx.lineCap='round';ctx.textAlign='center';ctx.textBaseline='middle'
+ const line=(x,y,u,v,color,w)=>{ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=w;ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()}
+ const label=(t,x,y,c='#17354a',size=14)=>{ctx.font='600 '+size+'px Arial';ctx.fillStyle=c;ctx.fillText(t,x,y,158)}
+ const sides=[[90,56,330,56],[330,56,330,252],[330,252,90,252],[90,252,90,56],[45,73,375,73],[45,235,375,235]]
+ ctx.fillStyle='white';ctx.fillRect(vertical?45:90,vertical?73:56,vertical?330:240,vertical?162:196)
+ const coords=[[210,22],[373,144],[210,275],[47,144],[210,30],[210,265]]
+ let hits=[]
+ for(let i of vertical?[4,5]:[0,1,2,3]){
+ const [x,y,u,v]=sides[i], [a,b]=coords[i],j=data.findIndex(r=>r.side===i&&!r.kind)
+ const color=j>=0&&j===active?'#ce590e':'#12675f'
+ line(210,154,(x+u)/2,(y+v)/2,'#bdd2d6',1.5)
+ line(x,y,u,v,color,5)
+ label(wallTitles[i],a,b,color);label(j<0?'Añadir':data[j].d,a,b+18,'#234359',13)
+ hits.push([a,b+8,j,i]);hits.push([(x+u)/2,(y+v)/2,j,i])
+ const items=data.map((r,k)=>({...r,k})).filter(r=>r.kind&&r.side===i)
+ items.forEach((r,k)=>{
+ const f=(k+1)/(items.length+1),xx=x+(u-x)*f,yy=y+(v-y)*f
+ const t=Math.min(.065,.36/(items.length+1))
+ line(xx-(u-x)*t,yy-(v-y)*t,xx+(u-x)*t,yy+(v-y)*t,r.k===active?'#ce590e':r.kind==='Puerta'?'#79529e':'#258ac3',9)
+ const px=xx+[0,-20,0,20][i],py=yy+[20,0,-20,0][i]
+ if(items.length<=8)label(String(r.k+1),px,py)
+ hits.unshift([xx,yy,r.k,i])
+ })
+ }
+ ctx.fillStyle='#00695f';ctx.beginPath();ctx.arc(210,154,7,0,Math.PI*2);ctx.fill()
+ label('Isocentro',210,176,'#00695f',13);ctx.restore();return hits
+}
+function sketchPanel(edit){
+ const box=document.createElement('div');box.className='tcSketch'
+ const data=sketchData()
+ for(const [idx,title] of ['Vista aérea','Vista lateral'].entries()){
+ const fig=document.createElement('div'),h=document.createElement('h3'),canvas=document.createElement('canvas')
+ h.textContent=title;canvas.width=840;canvas.height=616
+ const ctx=canvas.getContext('2d');ctx.scale(2,2)
+ const hits=sketchDraw(ctx,data,idx,edit?chosenWall:-1)
+ if(edit)canvas.onclick=e=>{
+ const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*420/rect.width,y=(e.clientY-rect.top)*308/rect.height
+ const hit=hits.find(([a,b])=>Math.abs(x-a)<34&&Math.abs(y-b)<23)
+ if(hit)chooseWall(hit[2],hit[3])
+ }
+ fig.append(h,canvas);box.append(fig)
+ }
+ return box
+}
+function chooseWall(j,i){
+ if(j<0){makeWall(i);chosenWall=puntos.children.length-1;calc()}
+ else{chosenWall=j;refreshWalls()}
+ const field=puntos.children[chosenWall]?.querySelector('input[type=number]')
+ if(field)field.focus({preventScroll:true})
+}
+function refreshWalls(){
+ const batch=groupMode(),edit=diagramMode(),panel=document.getElementById('roomEntry')
+ document.body.classList.toggle('lotLayout',batch)
+ document.body.classList.toggle('drawLayout',edit)
+ if(!panel)return
+ panel.hidden=!batch
+ if(!batch)return
+ const rows=wallRows()
+ if(!rows[chosenWall])chosenWall=0
+ rows.forEach((r,i)=>r.hidden=edit&&i!==chosenWall)
+ panel.replaceChildren()
+ const p=document.createElement('p')
+ p.textContent=(edit?'Selecciona una pared en el dibujo o en la lista. Las vistas son esquemáticas. ':'')+'Ingresa la distancia desde el isocentro hasta el punto ocupado, en metros. No se suma ningún retiro.'
+ panel.append(p)
+ if(edit)panel.append(sketchPanel(true))
+ const controls=document.createElement('div');controls.className='wallControls'
+ function action(title,fn){const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=fn;controls.append(b)}
+ const side=document.createElement('select');side.setAttribute('aria-label','Pared para añadir puerta o ventana')
+ if(edit){
+ const list=document.createElement('select');list.setAttribute('aria-label','Barrera a editar')
+ rows.forEach((r,j)=>list.add(new Option((j+1)+'. '+vals(r)[0]+' · '+wallDistance(r),j)))
+ list.selectedIndex=chosenWall;list.oninput=e=>{e.stopPropagation();chooseWall(+list.value)}
+ controls.append(list)
+ }
+ for(let i=4;i<=5;i++)if(!rows.some(r=>+r.dataset.side===i))action('+ '+wallTitles[i],()=>chooseWall(-1,i))
+ const divider=document.createElement('div');divider.style.flexBasis='100%';controls.append(divider)
+ for(let i=0;i<4;i++)side.add(new Option(wallTitles[i],i))
+ side.selectedIndex=Math.min(3,+rows[chosenWall].dataset.side)
+ side.oninput=e=>{e.stopPropagation();chosenWall=+side.value;refreshWalls()}
+ controls.append(side)
+ for(const kind of ['Puerta','Ventana'])action('+ '+kind,()=>{makeWall(-1,kind,+side.value);chosenWall=puntos.children.length-1;calc();puntos.lastElementChild.scrollIntoView({block:'nearest'})})
+ panel.append(controls)
+}
+function lotCards(rows,mm){
+ const addText=(parent,tag,str)=>{const e=document.createElement(tag);e.textContent=str;parent.append(e);return e}
+ addText(batchTC,'h2','Resultados por barrera')
+ addText(batchTC,'p','Esquema sin escala. Las cotas representan las distancias ingresadas hasta el punto ocupado.')
+ batchTC.append(sketchPanel(false))
+ if(!mapMode)addText(batchTC,'p','Los espesores de acero, vidrio y yeso consideran únicamente los rayos X dispersados por el paciente. Excluyen la radiación de fuga del tubo.')
+ const grid=document.createElement('div');grid.className='tcCards';batchTC.append(grid)
+ rows.forEach(([n,K,B,pb,c,tr,res,ratio,i,x],j)=>{
+ const card=document.createElement('div');grid.append(card)
+ const row=puntos.children[j]
+ addText(card,'h3',(j+1)+'. '+n+' · '+wallDistance(row))
+ if(row.dataset.kind)addText(card,'small',row.dataset.kind+' en '+wallTitles[+row.dataset.side].toLowerCase())
+ function pair(label,val){const d=document.createElement('div');d.className='pairTC';addText(d,'span',label);addText(d,'strong',val);card.append(d)}
+ pair('Plomo',mm(pb,0));pair('Concreto',mm(c,1))
+ if(!mapMode)addText(card,'small','Estimación sin fuga del tubo')
+ for(const [label,v] of extraTC)if(v[j]!==undefined&&v[j]!=='Sin datos')pair(label,v[j]+(typeof v[j]==='number'?' mm':''))
+ pair('Kerma semanal',Number(K.toPrecision(6))+' mGy/sem');pair('Transmisión B',Number(B.toPrecision(6)))
+ if(x)pair('Barrera existente',ratio>1?'Supera P':'Dentro del objetivo')
+ const details=document.createElement('details');addText(details,'summary','Ver procedimiento');const div=document.createElement('div');explainTC(j,div);details.append(div);card.append(details)
+ })
+}
+
 function presentTC(){
  const mode=modes.querySelector(':checked').value
  document.body.classList.toggle('equivTC',mode==='eq')
- eqTC.hidden=mode!=='eq';focusTC.hidden=mode!=='single';batchTC.hidden=mode!=='batch'
+ eqTC.hidden=mode!=='eq';focusTC.hidden=mode!=='single';batchTC.hidden=!groupMode()
  onePrint.hidden=mode!=='single'||puntos.children.length<2;if(mode==='eq'){updateEquivTC();return}
  const rows=lastTC,idx=Math.max(0,Math.min(rows.length-1,pickTC.selectedIndex))
  const mm=(x,n)=>x>[3,300][n]?'Fuera de curva':Number(x.toPrecision(6))+' mm'
@@ -1248,22 +1439,7 @@ function presentTC(){
  oneTC.replaceChildren();batchTC.replaceChildren()
  onePrint.disabled=!rows.length
  if(!rows.length){oneTC.textContent=batchTC.textContent='Complete la carga y revise todas las barreras para ver resultados.';return}
- if(mode==='batch'){
- const title=document.createElement('h2');title.textContent='Comparación de barreras · '+rows.length+(rows.length===1?' punto':' puntos')
- const table=document.createElement('table');batchTC.append(title,table)
- const line=(v,tag)=>{let tr=table.insertRow();for(let t of v){let el=document.createElement(tag);el.textContent=t;tr.append(el)}}
- const alt=extraTC.filter(([,v])=>v.some(x=>x!=='Sin datos'))
- const verify=rows.some(v=>v[9]>0)
- line(['Punto','Plomo','Concreto',...alt.map(([n,,coeff])=>n+(coeff?" (solo dispersión)":"")),...(verify?['Existente vs. P']:[])],'th')
- rows.forEach(([name,K,B,pb,con,tr,res,ratio,i,x],j)=>line([name,mm(pb,0),mm(con,1),...alt.map(([,v])=>v[j]+(Number.isFinite(+v[j])?' mm':'')),...(verify?[!x?'Sin evaluar':ratio>1?'Supera P':'Dentro de P']:[])],'td'))
- Array.from(table.rows).slice(1).forEach((row,j)=>{
- const btn=document.createElement('button');btn.type='button';btn.textContent=row.cells[0].textContent
- btn.title='Abrir ficha individual';btn.onclick=()=>{pickTC.selectedIndex=j;modes.querySelector('[value=single]').checked=true;expandSteps=false;presentTC();modes.dispatchEvent(new Event('input'));reviewTC.scrollIntoView()}
- row.cells[0].replaceChildren(btn)
- })
- title.insertAdjacentText('afterend','Seleccione el nombre de una barrera para revisar su cálculo.')
- return
- }
+ if(groupMode()){lotCards(rows,mm);return}
  const [name,K,B,pb,con,tr,res,ratio,i,x]=rows[idx]
  const [,d,t,p]=vals(puntos.children[idx])
  const line=(tag,txt)=>{const el=document.createElement(tag);el.textContent=txt;oneTC.append(el)}
@@ -1280,7 +1456,7 @@ function presentTC(){
  metric(wallCard,'Concreto',con>300?'Fuera de curva':labelNum(con)+' mm')
  for(const [material,values,coeff] of extraTC){
   const value=values[idx]
-  if(value!==undefined&&value!=='Sin datos')metric(wallCard,material+(coeff?" · solo dispersión":""),Number.isFinite(+value)?labelNum(+value)+' mm':value)
+  if(value!==undefined&&value!=='Sin datos')metric(wallCard,material+(coeff?" · sin fuga del tubo":""),Number.isFinite(+value)?labelNum(+value)+' mm':value)
  }
  metric(dataCard,'Kerma inicial semanal',labelNum(K)+' mGy/sem')
  metric(dataCard,'Transmisión requerida (B)',labelNum(B))
@@ -1379,6 +1555,17 @@ document.oninput=e=>{
  puntos.querySelector('.readings input').value=1.5
  }else load()
  }
+ if(groupOpen){
+  const key=+mapMode
+  if(!puntos.firstElementChild?.dataset.side){
+    individualRows[key]=wallRows();puntos.replaceChildren(...(groupRows[key]||[]))
+    if(!puntos.children.length)initWalls()
+  }
+  chosenWall=0
+ }else if(puntos.firstElementChild?.dataset.side){
+   groupRows[+mapMode]=wallRows();puntos.replaceChildren(...(individualRows[+mapMode]||[]))
+   if(!puntos.children.length)add(false,'Área',3,1,.02)
+ }
  }else if(mapMode&&e.target.closest('#puntos')&&e.target===e.target.closest('article').querySelector('input[type=number]')){
  for(let v of e.target.closest('article').querySelectorAll('.readings input'))v.value=''
  }
@@ -1389,6 +1576,7 @@ load();add(false,'Oficina',3,1,.02)
 function explainErrorTC(){
  function issue(el,msg){
    if(el){
+    if(diagramMode()&&puntos.contains(el)){chosenWall=wallRows().indexOf(el.closest('article'));refreshWalls()}
     const box=el.closest('details')
     if(box)box.open=true
     el.setAttribute('aria-invalid','true')
@@ -1478,7 +1666,7 @@ function simpleView(){
  }}
  intro.hidden=true
  left.append(intro,reviewTC,toolsBox,more);extra.after(fileBox);fileBox.hidden=true;extra.hidden=true
- right.append(workload,geo,barriers,run,msg)
+ right.append(workload,geo,barriers,run,msg);puntos.insertAdjacentHTML('beforebegin','<div id=roomEntry hidden></div>')
  const dlpFields=document.createElement('div')
  compared.before(dlpFields)
  function syncDLP(){
@@ -1508,17 +1696,17 @@ function simpleView(){
  const eqTitle=document.createElement('h3');eqTitle.textContent='Resultado';eqResult.prepend(eqTitle)
  const refresh=()=>{
    normal.hidden=mapMode
-   const batch=modes.querySelector(':checked').value==='batch'
-   geo.hidden=mapMode||!batch
+   const batch=groupMode();refreshWalls()
+   geo.hidden=true
    if(!batch)geo.open=false
-   puntos.nextElementSibling.hidden=!batch
+   puntos.nextElementSibling.hidden=true
    workloadText.textContent=lessonMode?'Caso académico con supuestos sin verificar.':'Valores iniciales de ejemplo. Sustitúyelos por los de tu sala.'
 
    syncDLP();moveZone()
    run.textContent='Calcular'
    onePrint.hidden=batch||puntos.children.length<2;pickTC.parentElement.hidden=puntos.children.length<=1
    const current=!!lastTC.length&&document.body.classList.contains('calculated')
-   reviewTC.hidden=toolsBox.hidden=!current;more.hidden=!current||!batch
+   reviewTC.hidden=toolsBox.hidden=!current;more.hidden=true
    intro.hidden=true
    if(current&&left.firstElementChild!==reviewTC)left.prepend(reviewTC)
 
@@ -1542,7 +1730,7 @@ function simpleView(){
    if(!readyPlan&&!mapMode&&linkedAny()){modes.querySelector('[value=batch]').checked=true;geo.hidden=false;geo.open=true;msg.textContent=measure.textContent}
   }
  }
- modes.addEventListener('input',refresh)
+ modes.addEventListener('input',modeChanged,true);modes.addEventListener('input',refresh)
  const btn=document.createElement('button')
  btn.type='button';btn.id='runEq';btn.textContent='Calcular equivalencia'
  eqInputs.append(btn);eqBody.hidden=eqPrint.hidden=true
