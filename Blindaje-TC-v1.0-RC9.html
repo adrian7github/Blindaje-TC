@@ -1583,7 +1583,7 @@ function endpoint(i,f,ext){
  const [x,y,u,v]=rayEdges[i],k=ext?22:0
  return [x+(u-x)*f+k*[0,1,0,-1,0,0][i],y+(v-y)*f+k*[-1,0,1,0,-1,1][i]]
 }
-function drawRays(ctx,vertical,results=false){
+function drawRays(ctx,vertical,results=false,highlight=-1){
  const rows=wallRows(),reserved=[[210,154,19],[210,173,31]],tags=[]
  ctx.save();ctx.fillStyle='#f3f8f8';ctx.fillRect(0,0,420,308)
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineCap='round'
@@ -1619,14 +1619,16 @@ function drawRays(ctx,vertical,results=false){
   const u=x+[0,13,0,-13][o.side],v=y+[-12,0,12,0][o.side]
   label(u,v,o.id,c,10,24);reserved.push([u,v,13])
  }
+ if(highlight>=0)tags.sort((a,b)=>Number(b.j===highlight)-Number(a.j===highlight))
  for(const {x,y,c,j,t} of tags){
+  if(j===highlight)line(210,154,x,y,'#bf540f',3)
   let found=false
   for(const size of [12,10]){
    for(const k of [.62,.81,.43,.91,.31,.71,.52]){
     const a=210+(x-210)*k,b=154+(y-154)*k,w=Math.min(42,t.length*size*.28+5)
     if(reserved.some(([u,v,h])=>Math.abs(a-u)<w+h&&Math.abs(b-v)<17))continue
     reserved.push([a,b,w]);ctx.fillStyle='white';ctx.fillRect(a-w,b-8,2*w,16)
-    label(a,b,t,c,size,w*2-3);found=true;break
+    label(a,b,t,j===highlight?'#bf540f':c,size,w*2-3);found=true;break
    }
    if(found)break
   }
@@ -1668,11 +1670,17 @@ function rayFields(panel){
    el.oninput=e=>{
     e.stopPropagation();src.value=src===z&&!el.value?'0':el.value
     if(!k)r.dataset.room=el.value
-    if(src===m||src===z)r.syncExisting()
+    if(src===m||src===z){r.syncExisting();line.querySelector('input[placeholder="Opcional"]').max=z.max}
     if(src===p)ecPoint(r).querySelector('select').value='Pendiente'
    }
   })
   line.lastChild.onclick=()=>{r.remove();calc()}
+  const mark=idx=>{
+   const v=+r.dataset.side>=4,canvas=panel.querySelectorAll('canvas')[+v]
+   if(canvas)drawRays(canvas.getContext('2d'),v,false,idx)
+  }
+  line.onmouseenter=()=>mark(j);line.onmouseleave=()=>mark(-1)
+  line.onfocusin=()=>mark(j);line.onfocusout=()=>mark(-1)
   section.append(line)
  })
 }
@@ -1720,7 +1728,11 @@ function measurePlan(side,opening,f,outer){
   target.querySelector('input[type=number]').value=Number(total.toPrecision(12))
   dialog.close();calc()
  }
- document.body.append(dialog);preview();dialog.showModal();dialog.scrollIntoView({block:"center"});field.focus();field.select()
+ document.body.append(dialog);preview();dialog.showModal()
+ const anchor=document.querySelectorAll('#roomEntry canvas')[+!!(above||below)].getBoundingClientRect()
+ dialog.style.margin='0 auto';dialog.style.bottom='auto'
+ dialog.style.top=Math.max(5,Math.min(innerHeight-dialog.offsetHeight-5,anchor.top+anchor.height/2-dialog.offsetHeight/2+35))+'px'
+ field.focus({preventScroll:true});field.select()
 }
 function sketchPanel(){
  const box=document.createElement('div');box.className='tcSketch'
@@ -2173,6 +2185,17 @@ function simpleView(){
    refresh()
  }
  run.onclick=()=>{
+  if(diagramMode()){
+   for(const [index,r] of wallRows().entries()){
+    const [,d,t,p,m,z]=vals(r)
+    const el=document.querySelectorAll('.rayItem')[index]
+    const field=el?.querySelector('input[placeholder="Opcional"]')
+    if(!(t>0&&t<=1&&p>0)||field?.validity.badInput||+z<0||+z>(m==='Plomo'?3:300)){
+     msg.textContent='Punto '+(index+1)+': revisa T (mayor que 0 y hasta 1), P (positivo) y el espesor opcional (hasta '+(m==='Plomo'?3:300)+' mm).'
+     el?.scrollIntoView({block:'center'});return
+    }
+   }
+  }
   calc()
   if(lastTC.length){
    document.body.classList.add('calculated')
