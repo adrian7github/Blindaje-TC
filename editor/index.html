@@ -162,7 +162,7 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
 <label><span id=volumeLabel></span><input id=volume type=number></label><label>Días del período<input id=periodDays type=number value=30></label><label>Crecimiento anual (%)<input id=growth type=number step=any value=5></label><label>Horizonte (años)<input id=horizon type=number value=5></label></div><div id=scenarioView aria-live=polite></div></section><section id=comparePanel><h2>Comparar CTDI₁₀₀ con DLP</h2>El DLP es el producto dosis-longitud. Solo si deseas contrastar los dos métodos, introduce el DLP de cada serie para la misma adquisición, fantoma y tensión. Los resultados principales siguen usando CTDI₁₀₀. Deja estos datos en blanco para omitir la comparación.<div id=compared></div></section>
 <details class=groupTC><summary>Fundamentos y alcance de los modelos de cálculo</summary><section>
 Mapa manual (§ 5.6.2) · K en el punto = Σ lectura (µGy/rotación) × rotaciones/sem × (mAs clínicos / mAs de referencia) / 1000. El cociente solo se aplica con el mismo kVp y ancho de haz. Sin interpolación espacial. Las barreras del mapa se guardan por separado durante esta sesión.<p>NCRP Report 147 (2004), ecs. 5.6 y 5.10 y figuras A.2–A.3. CTDI₁₀₀ · K₁ = Σ N κ (L/pitch) mAs nCTDI₁₀₀, con κ de 0,0003 cm⁻¹ para cuerpo y 0,00009 cm⁻¹ para cabeza.<p>DLP · K₁ = Σ N · DLP · k, con k = 0,00036 cm⁻¹ para cuerpo (incluye 1,2) y 0,00009 cm⁻¹ para cabeza. K(d) = K₁ · (1 m/d)². B = mín(1, P/(T · K(d))). 
-<p>Archer inversa · x = ln[(B⁻ᵞ + β/α)/(1 + β/α)]/(αγ). Parámetros en orden α, β (mm⁻¹) y γ (adimensional).</p><div id=coef></div>
+<p>Archer inversa (NCRP 147, ec. A.3, p. 117) · x = ln[(B⁻ᵞ + β/α)/(1 + β/α)]/(αγ). Parámetros en orden α, β (mm⁻¹) y γ (adimensional).</p><div id=coef></div>
 <p>Se supone una única curva de tensión para toda la carga. Cada espesor corresponde a un material homogéneo por separado. El espesor mostrado es el total requerido. La comparación con P usa K(d) · T · B(x) para la barrera existente. No se modelan juntas, penetraciones ni se infieren variaciones angulares entre puntos. Verificar con datos del equipo y revisión independiente. No redondear hacia abajo para especificar materiales.</p></section></details>
 <section id=materials><small>TRAZABILIDAD · MATERIALES</small><h2>Biblioteca de curvas</h2>
 <details><summary>Plomo y concreto · curvas incorporadas</summary><p>NCRP 147 (2004), figuras A.2 y A.3. Radiación secundaria de TC. Límites gráficos utilizados por la aplicación de 0 a 3 mm de plomo y de 0 a 300 mm de concreto estándar. Verifique la composición y densidad del material instalado. Los coeficientes de la tensión activa aparecen en Modelo y límites.</p></details>
@@ -414,8 +414,19 @@ body.equivTC #eqTC{display:flex;flex-direction:column;gap:16px;padding:clamp(12p
 #eqTC #eqResult{padding:0;border:0;background:white;min-width:0}
 #eqTC #eqResult>h3{display:none}
 #eqTC #eqBody[hidden],#eqTC #eqPrint[hidden]{display:none!important}
-#eqTC .eqOrigin{font-size:20px;margin:10px 0 4px}
-#eqTC .eqExplain,#eqTC .eqRef{font-size:15px;line-height:1.45;color:#445e6b;margin:4px 0}
+#tcResults #batchTC table.planSummary{table-layout:fixed;border-collapse:separate;border-spacing:0;width:100%;margin:12px 0 18px;border:1px solid #d5e2e4;border-radius:10px;overflow:hidden;font-size:14px;font-variant-numeric:tabular-nums}
+#tcResults #batchTC .planSummary tr :is(th,td){padding:10px 7px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;text-align:right;color:#20394b;border:0;border-bottom:1px solid #dfe8e9;background:transparent}
+#tcResults #batchTC .planSummary tr :first-child:is(th,td){width:32%;text-align:left}
+#tcResults #batchTC .planSummary tr th:nth-child(2){width:20%}
+#tcResults #batchTC .planSummary thead tr th{background:#e9f4f2;color:#105b55;font-weight:650;vertical-align:top}
+#tcResults #batchTC .planSummary thead span{display:block;font-size:12px;font-weight:400}
+#tcResults #batchTC .planSummary tbody tr:nth-child(even){background:#f6f9fa}
+#tcResults #batchTC .planSummary tbody tr:last-child>*{border-bottom:0}
+#tcResults #batchTC .planSummary tbody tr td:nth-child(n+3){font-weight:600;color:#00675f}
+#tcResults #batchTC .planSummary small{display:block;font-weight:400;color:#536979;font-size:13px}
+@media(max-width:940px){#batchTC .tcSketch{grid-template-columns:1fr}}
+@media(max-width:490px){#tcResults #batchTC table.planSummary{font-size:12px}#tcResults #batchTC .planSummary tr :is(th,td){padding:8px 2px}#tcResults #batchTC .planSummary tr :first-child:is(th,td){width:26%}}
+#eqTC .eqRef{font-size:15px;line-height:1.45;color:#445e6b;margin:4px 0}
 #eqTC .eqPart{margin:16px 0;border:1px solid #ccdcde;border-radius:12px;overflow:hidden;break-inside:avoid}
 #eqTC .eqPart>p{padding:0 16px}
 #eqTC .eqHead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:14px 17px;background:#eef7f6;gap:8px}
@@ -1182,6 +1193,8 @@ function updatePair(valid,C){
  return [show(a),show(b),Number.isFinite(a+b)&&Math.max(a,b)<=limit?delta(b-a,n):'—']
  })]))
 }
+const ncrpCitation='National Council on Radiation Protection and Measurements. Structural Shielding Design for Medical X-Ray Imaging Facilities. NCRP Report No. 147. Bethesda, MD, 2004.'
+const edwardsCitation='Edwards SM. CT scatter spectra transmission data of 80, 100, 120 and 140 kVp primary beams for various shielding materials. Physical and Engineering Sciences in Medicine. 2025;48:111–119. doi:10.1007/s13246-024-01494-x.'
 const eqNames=['Plomo','Concreto estándar','Acero 302','Vidrio plano','Placa de yeso']
 function eqModels(v,i,x){
  if(!curves[v]||!Number.isInteger(i)||!eqNames[i]||!Number.isFinite(x)||x<0)return []
@@ -1208,13 +1221,11 @@ function updateEquivTC(){
  }
  eqBody.replaceChildren();eqPrint.disabled=!models.some(m=>m.B!==null)
  if(!models.length){put(eqBody,'p','Ingresa un espesor en milímetros mayor o igual a cero.');return}
- put(eqBody,'h3',eqNames[i]+' · '+String(x).replace('.',',')+' mm · '+v+' kVp','eqOrigin')
- if(models.length>1)put(eqBody,'p','Cada modelo tiene su propia transmisión B. Compara los espesores dentro de cada tabla.','eqExplain')
  for(const m of models){
   const part=put(eqBody,'div','','eqPart')
   const head=put(part,'div','','eqHead')
   const title=put(head,'div','')
-  put(title,'h4',m.title);put(title,'div',m.source,'eqRef')
+  put(title,'h4',m.title);put(title,'div',m.source+' · '+v+' kVp','eqRef')
   if(m.B===null){
    put(part,'p','La curva de '+eqNames[i].toLowerCase()+' llega hasta '+num(m.limit)+' mm. No hay una equivalencia exacta para el espesor ingresado.')
    continue
@@ -1240,7 +1251,8 @@ function updateEquivTC(){
   put(info,'summary','Ver procedimiento y referencias')
   put(info,'p','B es la fracción del kerma incidente que atraviesa el material. Para obtener el kerma transmitido, multiplica el kerma incidente por B.')
   put(info,'p','Modelo de Archer. B = [(1 + β/α) exp(αγx) − β/α]^(−1/γ). Para cada destino se calcula x = ln[(B^(−γ) + β/α)/(1 + β/α)]/(αγ). Se usan los coeficientes de su fila y B sin redondear.')
-  put(info,'p','NCRP 147, apéndice A, ecuación A.2 y figuras A.2 y A.3. Edwards, S. M. (2025), tabla 4. DOI 10.1007/s13246-024-01494-x. El vidrio plano es vidrio común. Las equivalencias teóricas no acreditan por sí solas la protección de la sala.')
+  put(info,'p',ncrpCitation+' Apéndice A, ecuaciones A.2 y A.3, p. 117.'+(i<2?' Figuras A.2 y A.3, pp. 123–124.':''))
+  put(info,'p',edwardsCitation+' Tabla 4. El vidrio plano es vidrio común. La equivalencia no acredita la suficiencia del blindaje de una sala.')
  }
 }
 let lastTC=[],extraTC=[]
@@ -1298,11 +1310,10 @@ function exportTC(kind){
  const v=vals(row)
  add(v[0]+'   |   '+labels.slice(1).map((l,i)=>l+' = '+v[i+1]).join('   |   '))
  }
- add('Método y referencias','h')
- add('NCRP 147 (2004), §§ 4.1.1 a 4.1.3 (P, distancia y T). '+(mapMode?'§ 5.6.2. Lecturas del mapa aportado por el usuario.':ct?'Ec. 5.6. Índice periférico normalizado por mAs.':'Ecs. 5.10a y 5.10b. DLP total por examen. El factor 1,2 se aplica solo al cuerpo.'))
- add('Ec. A.2, pp. 123–124, figuras A.2 y A.3. Si la barrera excede el intervalo gráfico, se conserva el espesor real y se evalúa una cota con el extremo de la gráfica. Se supone material homogéneo, continuo y de composición y densidad compatibles. El resultado se refiere al objetivo P del punto.')
- add('NCRP Report 147 (2004), sección 5.6 y figuras A.2 y A.3. Modelo de transmisión de Archer. Se utiliza U = 1. T representa la ocupación y P el objetivo de kerma en aire por semana.')
- if(!mapMode)add('Para acero 302, vidrio plano y placa de yeso se estimó únicamente la dispersión del paciente. Estos valores excluyen la fuga del tubo. Edwards, S. M. (2025). Physical and Engineering Sciences in Medicine, 48, 111–119, tabla 4. DOI 10.1007/s13246-024-01494-x.')
+ add('Método y datos de partida','h')
+ add('La carga de trabajo, las distancias, el factor de ocupación T y el objetivo semanal P corresponden a los datos registrados en el proyecto. Criterios de diseño [1, §§ 4.1.1–4.1.3]. Para radiación secundaria se utiliza U = 1.')
+ add(mapMode?'Mapa de radiación [1, § 5.6.2].':ct?'CTDI100 periférico normalizado [1, ec. 5.6, p. 96].':'DLP total por examen [1, ecs. 5.10a y 5.10b, p. 98]. El factor 1,2 solo se aplica al cuerpo.')
+ if(!mapMode)add('Acero 302, vidrio plano y placa de yeso [2, tabla 4]. La estimación solo incluye dispersión del paciente. Excluye la fuga del tubo.')
  add(mapMode?'Las lecturas del mapa corresponden al punto de interés. No se aplica una segunda corrección por distancia.':ct?'CTDI100 periférico normalizado. Se emplean los mAs reales por rotación y el pitch de cada adquisición.':'Se utiliza el DLP total de cada examen, incluidas todas sus fases una sola vez.')
  for(const {r,j} of rows){
  add('Cálculo de la barrera '+(j+1)+' — '+r[0],'page')
@@ -1313,6 +1324,9 @@ function exportTC(kind){
  const min=Math.min(...rows.map(({r})=>r[2]))
  add(min===1?'Todos los puntos evaluados están dentro del objetivo sin atenuación adicional según el modelo.':'La menor transmisión requerida es B = '+fmt(min)+' en '+rows.filter(({r})=>r[2]===min).map(({r})=>r[0]).join(', ')+'.')
  add('Verificar datos de entrada, ocupación, materiales, juntas y penetraciones. El cálculo requiere revisión profesional antes de su aplicación.')
+ add('Referencias bibliográficas','h')
+ add('[1] '+ncrpCitation+' Modelo de Archer, p. 117. Curvas de TC para plomo y concreto, pp. 123–124.')
+ if(!mapMode)add('[2] '+edwardsCitation+' Coeficientes de transmisión, tabla 4.')
  if(kind==='txt')return saveTC(new Blob(['\ufeff'+blocks.map(b=>b[0]).join('\r\n\r\n')],{type:'text/plain;charset=utf-8'}),'CALC-TC-informe.txt')
  if(!single){
  add('Anexo. Revisión documental del proyecto en Ecuador','page')
@@ -1416,7 +1430,7 @@ function explainTC(idx,target){
 
  line('p',(mapMode?'Lectura en el punto':'Distancia '+d+' m')+' · T = '+t+' · P = '+p+' mGy/sem · U = 1 (radiación secundaria)')
  if(lessonMode)line('p',lessonNote)
- line('h3','1. Aporte por adquisición o examen')
+ line('h3','1. Aporte por adquisición o examen · '+(mapMode?'NCRP 147, § 5.6.2':ct?'NCRP 147, ec. 5.6':'NCRP 147, ecs. 5.10a–b'))
  line('p',['Series/sem × κ × (longitud en cm / pitch) × mAs por rotación × nCTDI₁₀₀ en mGy/mAs','Exámenes/sem × DLP en mGy·cm por examen × coeficiente de dispersión','Lectura en µGy/rotación × rotaciones/sem × (mAs clínicos / mAs de referencia) / 1000'][active])
  parts.forEach(([label,formula,v])=>line('p',label+' · '+formula+' = '+fmt(v)+' mGy/sem '+(mapMode?'en el punto':'a 1 m')+' · '+(100*v/total).toFixed(2)+' %'))
  line('h3','2. Kerma sin blindaje en '+name)
@@ -1429,7 +1443,7 @@ function explainTC(idx,target){
  line('p','Archer inversa · x = ln[(B^(−γ) + β/α) / (1 + β/α)] / (αγ). Curvas de TC a '+kv.value+' kVp.')
  curves[kv.value].forEach(([a,b,g],j)=>{
  const v=[pb,con][j]
- line('b',(j?'Concreto estándar':'Plomo')+' · α = '+a+' mm⁻¹ · β = '+b+' mm⁻¹ · γ = '+g)
+ line('b',(j?'Concreto estándar (NCRP 147, fig. A.3, p. 124)':'Plomo (NCRP 147, fig. A.2, p. 123)')+' · α = '+a+' mm⁻¹ · β = '+b+' mm⁻¹ · γ = '+g)
  line('p','x = ln[(('+fmt(B)+')^(−'+g+') + '+b+'/'+a+') / (1 + '+b+'/'+a+')] / ('+a+' × '+g+')'+(v>[3,300][j]?' · Se requieren más de '+[3,300][j]+' mm.':' = '+fmt(v)+' mm'))
  })
  if(!mapMode)line('p','Edwards (2025), tabla 4. Solo dispersión del paciente, sin radiación de fuga.')
@@ -1447,7 +1461,8 @@ function explainTC(idx,target){
  if(!x)return
  line('h3','5. Comprobación del blindaje existente')
  line('p',detailExistingTC(i,x,ratio,res))
- line('p','B('+Math.min(x,[3,300][i])+' mm) = '+fmt(tr)+'. '+fmt(K)+' × '+t+' × '+fmt(tr)+' = '+fmt(res)+' mGy/sem.')
+ if(x>[3,300][i])line('p','Criterio del programa. La transmisión disminuye al aumentar el espesor de un material homogéneo y continuo. Se usa el extremo gráfico como cota superior, sin extrapolar la transmisión.')
+ line('p','NCRP 147, ec. A.2, p. 117. B('+Math.min(x,[3,300][i])+' mm) = '+fmt(tr)+'. '+fmt(K)+' × '+t+' × '+fmt(tr)+' = '+fmt(res)+' mGy/sem.')
  line('small','NCRP 147 · Sección 5.6 y figuras A.2 y A.3. Los cálculos usan valores sin redondear. Los porcentajes de aporte se redondean para su presentación.')
 }
 const cardinalTC=['Norte','Este','Sur','Oeste']
@@ -1591,11 +1606,31 @@ function resultSketchTC(){
  }
  paint()
  if(diagramMode()){
-  data.forEach(d=>{
-   const el=document.createElement('div')
-   el.textContent=(d.j+1)+'. '+d.name+(d.room?' · '+d.room:'')+' · '+d.d+' · Pb '+d.pb+' · Concreto '+d.con
-   views.children[+(d.side>=4)].append(el)
-  })
+  for(const [k,fig] of Array.from(views.children).entries()){
+   const subset=data.filter(d=>+(d.side>=4)===k)
+   if(!subset.length)continue
+   const table=document.createElement('table')
+   table.className='planSummary'
+   table.setAttribute('aria-label','Resultados de la '+(k?'vista lateral':'vista aérea'))
+   const head=table.createTHead().insertRow()
+   for(const label of ['Punto','Distancia','Plomo','Concreto']){
+    const th=document.createElement('th');th.scope='col';th.textContent=label
+    if(head.cells.length){
+     const unit=document.createElement('span')
+     unit.textContent=head.cells.length===1?' (m)':' (mm)';th.append(unit)
+    }
+    head.append(th)
+   }
+   const body=table.createTBody()
+   for(const d of subset){
+    const row=body.insertRow(),th=document.createElement('th');th.scope='row'
+    th.textContent=(d.j+1)+'. '+d.name
+    if(d.room){const room=document.createElement('small');room.textContent=d.room;th.append(room)}
+    row.append(th)
+    for(const value of [d.d,d.pb,d.con])row.insertCell().textContent=value.replace(/ mm?$/,'')
+   }
+   fig.append(table)
+  }
   return box
  }
  if(!openings.length)return box
