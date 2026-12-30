@@ -137,7 +137,10 @@ def evaluar(p, factor=1.0):
             kerma = k1 / d**2
         kerma = positivo(kerma * positivo(factor))
         B = min(1.0, objetivo / positivo(t * kerma))
-        residuo = positivo(t * kerma * transmision(x, curvas[mat]))
+        # El kerma con el espesor del extremo es una cota superior.
+        usado = min(x, curvas[mat][3])
+        residuo = positivo(t * kerma * transmision(usado, curvas[mat]))
+        supera = None if x == 0 or (x > usado and residuo > objetivo) else residuo > objetivo
         resultados.append(
             dict(
                 punto=nombre,
@@ -151,7 +154,11 @@ def evaluar(p, factor=1.0):
                 existente=mat,
                 mm=x,
                 residual=residuo,
-                supera=residuo > objetivo,
+                mm_evaluados=usado,
+                cota=x > usado,
+                supera=supera,
+                estado=("Sin evaluar" if not x else "Requiere verificación adicional"
+                        if supera is None else "No cumple P" if supera else "Cumple P"),
             )
         )
     for fila in resultados:
