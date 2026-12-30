@@ -1200,6 +1200,7 @@ function exportTC(kind){
   add('Kerma inicial semanal = '+fmt(K)+' mGy/sem     |     B = '+fmt(B))
   add('Plomo: '+(pb>3?'fuera de curva':fmt(pb)+' mm')+'     |     Concreto: '+(c>300?'fuera de curva':fmt(c)+' mm'),'result')
   for(const [name,v,coeff] of extraTC)if(coeff)add(name+' (dispersión del paciente): '+v[j]+(typeof v[j]==='number'?' mm':''))
+  if(lastTC[j][10])add('Barrera existente: '+lastTC[j][10])
   if(x)add('Barrera existente: '+x+' mm de '+(i?'concreto':'plomo')+'. Kerma ponderado = '+fmt(res)+' mGy/sem. '+(ratio>1?'Supera P.':'Dentro del objetivo P.'))
  }
  add('Los espesores corresponden a materiales alternativos. Se calcula el espesor total de cada uno. Una barrera existente solo se evalúa si se ha indicado su espesor.')
@@ -1652,6 +1653,14 @@ function placeOpening(kind,o,i,f){
  }
  Object.assign(o,{side:i,pos:slots[0]});calc()
 }
+function pointIssueTC(t,p,z){
+ if(!(t.valueAsNumber>0&&t.valueAsNumber<=1))return [t,'Ocupación T debe ser mayor que 0 y como máximo 1.']
+ if(!(p.valueAsNumber>0))return [p,'El objetivo P debe ser mayor que 0 mGy/sem.']
+ if(z.validity.badInput||z.valueAsNumber<0)return [z,'Escribe un espesor en mm mayor o igual a 0, o deja el campo vacío.']
+}
+function outsideTC(i,x){
+ return x>[3,300][i]?x+' mm de '+(i?'concreto':'plomo')+'. Sin comprobar. La curva llega hasta '+[3,300][i]+' mm. Se calcula el espesor requerido.':''
+}
 function rayFields(panel){
  const rows=wallRows()
  if(!rows.length)return
@@ -1662,6 +1671,11 @@ function rayFields(panel){
   line.innerHTML='<strong></strong><label>Área contigua<input maxlength="60" placeholder="Oficina"></label><label>Ocupación T<input type=number min=0 max=1 step=any></label><label>P (mGy/sem)<input type=number min=0 step=any></label><label>Material<select><option>Plomo</option><option>Concreto</option></select></label><label>Espesor (mm)<input type=number min=0 step=any placeholder="Opcional"></label><button type=button>Quitar</button>'
   line.querySelector('strong').textContent=(j+1)+'. '+vals(r)[0]+' · '+wallDistance(r)
   const [name,d,t,p,m,z]=r.querySelectorAll('input,select')
+  const note=document.createElement('small');note.className='pointNote';note.style.cssText='color:#973806;grid-column:1/-1';note.setAttribute('role','status')
+  function updateNote(){
+   note.textContent=outsideTC(m.selectedIndex,+z.value);note.hidden=!note.textContent
+  }
+  updateNote()
   const sources=[r.querySelector('textarea'),t,p,m,z]
   if(mapMode)for(const v of r.querySelectorAll('.readings input')){
    const label=v.parentElement.cloneNode(true);line.insertBefore(label,line.lastChild);sources.push(v)
@@ -1672,7 +1686,9 @@ function rayFields(panel){
    el.oninput=e=>{
     e.stopPropagation();src.value=src===z&&!el.value?'0':el.value
     if(!k)r.dataset.room=el.value
-    if(src===m||src===z){r.syncExisting();line.querySelector('input[placeholder="Opcional"]').max=z.max}
+    if(src===m||src===z)r.syncExisting()
+    el.removeAttribute('aria-invalid');updateNote()
+    if(document.getElementById('runMessage'))document.getElementById('runMessage').textContent=''
     if(src===p)ecPoint(r).querySelector('select').value='Pendiente'
    }
   })
@@ -1683,7 +1699,7 @@ function rayFields(panel){
   }
   line.onmouseenter=()=>mark(j);line.onmouseleave=()=>mark(-1)
   line.onfocusin=()=>mark(j);line.onfocusout=()=>mark(-1)
-  section.append(line)
+  line.append(note);section.append(line)
  })
 }
 function measurePlan(side,opening,f,outer){
@@ -1902,6 +1918,7 @@ function lotCards(rows,mm){
  if(!mapMode)addText(card,'small','Estimación sin fuga del tubo')
  for(const [label,v] of extraTC)if(v[j]!==undefined&&v[j]!=='Sin datos')pair(label,v[j]+(typeof v[j]==='number'?' mm':''))
  pair('Kerma semanal',Number(K.toPrecision(6))+' mGy/sem');pair('Transmisión B',Number(B.toPrecision(6)))
+ if(rows[j][10])addText(card,'p',rows[j][10])
  if(x)pair('Barrera existente',x+' mm de '+(i?'concreto':'plomo')+(ratio>1?' · No cumple P':' · Cumple P'))
  const details=document.createElement('details');addText(details,'summary','Ver procedimiento');const div=document.createElement('div');explainTC(j,div);details.append(div);card.append(details)
  })
@@ -1994,11 +2011,13 @@ let B=Math.min(1,c.value/(D*b.value))
 if(!(a.value>0&&b.value>0&&b.value<=1&&c.value>0&&D>0&&isFinite(D)&&B>0))valid=false
 let [pb,con]=C.map(c=>thickness(B,c))
 let i=m.selectedIndex,x=+z.value
+const outside=diagramMode()?outsideTC(i,x):''
+if(outside)x=0
 if(m.selectedIndex<0||!z.value||x<0||x>[3,300][i])valid=false
 let tr=transmission(x,C[i])
 let residual=D*tr*b.value, ratio=residual/c.value
 if(!Number.isFinite(ratio)||residual<=0) valid=false
-results.push([s,D,B,pb,con,tr,residual,ratio,i,x])
+results.push([s,D,B,pb,con,tr,residual,ratio,i,x,outside])
 }}
 if(valid&&!mapMode&&linked()){
  let [n,d,B,pb,con]=results[[...puntos.children].indexOf(linked())]
@@ -2238,13 +2257,21 @@ function simpleView(){
  run.onclick=()=>{
   if(diagramMode()){
    for(const [index,r] of wallRows().entries()){
-    const [,d,t,p,m,z]=vals(r)
     const el=document.querySelectorAll('.rayItem')[index]
-    const field=el?.querySelector('input[placeholder="Opcional"]')
-    if(!(t>0&&t<=1&&p>0)||field?.validity.badInput||+z<0||+z>(m==='Plomo'?3:300)){
-     msg.textContent='Punto '+(index+1)+': revisa T (mayor que 0 y hasta 1), P (positivo) y el espesor opcional (hasta '+(m==='Plomo'?3:300)+' mm).'
-     el?.scrollIntoView({block:'center'});return
+    const fields=el.querySelectorAll('input,select')
+    const [area,t,goal,material,thick]=fields
+    const issue=pointIssueTC(t,goal,thick)
+    if(issue){
+     const [field,why]=issue
+     msg.textContent='Punto '+(index+1)+' · '+vals(r)[0]+' · '+why
+     const note=el.querySelector('.pointNote')
+     note.textContent=msg.textContent;note.hidden=false
+     field.setAttribute('aria-invalid','true')
+     field.focus({preventScroll:true});el.scrollIntoView({block:'center'})
+     return
     }
+    const source=r.querySelectorAll('input,select')
+    source[2].value=t.value;source[3].value=goal.value;source[4].value=material.value;source[5].value=thick.value||'0'
    }
   }
   calc()
