@@ -70,12 +70,30 @@ class Pruebas(unittest.TestCase):
             (2, "1.1"),
             (2, "0"),
             (3, "-1"),
-            (5, "3.2"),
+            (5, "-1"),
+            (5, "inf"),
         ]:
             p = caso(0)
             p["sites"][0][0][1][index] = x
             with self.assertRaises(ValueError):
                 evaluar(p)
+
+    def test_barrera_gruesa(self):
+        for material, instalado, extremo in [
+            ("Plomo", 3.2, 3), ("Plomo", 4, 3), ("Plomo", 10, 3),
+            ("Concreto", 1000, 300)
+        ]:
+            p = caso(0)
+            fila = p["sites"][0][0][1]
+            fila[4:6] = [material, str(instalado)]
+            r = evaluar(p)[0]
+            self.assertEqual((r["mm"], r["mm_evaluados"]), (instalado, extremo))
+            self.assertTrue(r["cota"])
+            self.assertEqual(r["estado"], "Cumple P")
+            fila[3] = "1e-10"
+            r = evaluar(p)[0]
+            self.assertIsNone(r["supera"])
+            self.assertEqual(r["estado"], "Requiere verificación adicional")
 
     def test_pitch(self):
         p = caso(0)
