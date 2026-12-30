@@ -1059,19 +1059,32 @@ function stepsTC(series,readings,method){
  })
 }
 let expandSteps=false
+// Edwards SM (2025), tables 1, 4. Patient scatter only. Maximum simulated thickness in mm.
+function scatterEdwardsTC(rows){
+ if(mapMode)return []
+ const table={120:[[.261,1.331,.419],[.043,.059,.444],[.016,.033,.583]],140:[[.229,1.396,.618],[.038,.055,.462],[.019,.029,1.012]]}
+ return (table[kv.value]||[]).map((coeff,i)=>{
+  const limit=[30,200,100][i]
+  return [['Acero 302','Vidrio plano','Placa de yeso'][i],rows.map(r=>{
+   const x=thickness(r[2],coeff)
+   return x<=limit?+x.toPrecision(7):'Fuera de curva (máx. '+limit+' mm)'
+  }),coeff,limit]
+ })
+}
 function exportTC(kind){
  if(!lastTC.length||pdf.disabled)return
  const idx=Math.max(0,pickTC.selectedIndex), single=kind==='single', rows=lastTC.map((r,j)=>({r,j})).filter(o=>!single||o.j===idx)
- const date=new Date().toLocaleDateString('es-EC')
+ const date=new Date().toLocaleDateString('es-EC',{day:'numeric',month:'long',year:'numeric'})
  const blocks=[], add=(t,k='p')=>blocks.push([String(t),k])
  const fmt=n=>String(+n.toPrecision(7))
- add('Memoria de cálculo de blindaje en TC','title')
- add(route.selectedOptions[0].text+'  ·  '+kv.value+' kVp  ·  Radiación secundaria  ·  '+date)
+ add('Memoria de cálculo del blindaje en tomografía computarizada','title')
+ add('Fecha de elaboración: '+date);add('Método: '+route.selectedOptions[0].text+'. Tensión: '+kv.value+' kVp.')
  add('Resumen de resultados','h')
  for(const {r:[n,K,B,pb,c,,res,ratio,i,x],j} of rows){
   add((j+1)+'. '+n,'sub')
   add('Kerma inicial semanal = '+fmt(K)+' mGy/sem     |     B = '+fmt(B))
   add('Plomo: '+(pb>3?'fuera de curva':fmt(pb)+' mm')+'     |     Concreto: '+(c>300?'fuera de curva':fmt(c)+' mm'),'result')
+  for(const [name,v,coeff] of extraTC)if(coeff)add(name+' (dispersión del paciente): '+v[j]+(typeof v[j]==='number'?' mm':''))
   if(x)add('Barrera existente: '+x+' mm de '+(i?'concreto':'plomo')+'. Kerma ponderado = '+fmt(res)+' mGy/sem. '+(ratio>1?'Supera P.':'Dentro del objetivo P.'))
  }
  add('Los espesores corresponden a materiales alternativos. Se calcula el espesor total de cada uno. Una barrera existente solo se evalúa si se ha indicado su espesor.')
@@ -1083,11 +1096,12 @@ function exportTC(kind){
  }
  add('Método y referencias','h')
  add('NCRP Report 147 (2004), sección 5.6 y figuras A.2 y A.3. Modelo de transmisión de Archer. Se utiliza U = 1. T representa la ocupación y P el objetivo de kerma en aire por semana.')
+ if(!mapMode)add('Para acero 302, vidrio plano y placa de yeso se estimó únicamente la dispersión del paciente. Estos valores excluyen la fuga del tubo. Edwards, S. M. (2025). Physical and Engineering Sciences in Medicine, 48, 111–119, tabla 4. DOI 10.1007/s13246-024-01494-x.')
  add(mapMode?'Las lecturas del mapa corresponden al punto de interés. No se aplica una segunda corrección por distancia.':ct?'CTDI100 periférico normalizado. Se emplean los mAs reales por rotación y el pitch de cada adquisición.':'Se utiliza el DLP total de cada examen, incluidas todas sus fases una sola vez.')
  for(const {r,j} of rows){
- add('Procedimiento  /  '+(j+1)+'. '+r[0],'page')
+ add('Cálculo de la barrera '+(j+1)+' — '+r[0],'page')
  const el=document.createElement('div');explainTC(j,el)
- for(const e of el.children)add(e.textContent,e.tagName==='H3'?'sub':e.tagName==='B'?'bold':'p')
+ for(const e of Array.from(el.children).slice(1))add(e.textContent,e.tagName==='H3'?'sub':e.tagName==='B'?'bold':'p')
  }
  add('Conclusión','h')
  const min=Math.min(...rows.map(({r})=>r[2]))
@@ -1095,16 +1109,16 @@ function exportTC(kind){
  add('Verificar datos de entrada, ocupación, materiales, juntas y penetraciones. El cálculo requiere revisión profesional antes de su aplicación.')
  if(kind==='txt')return saveTC(new Blob(['\ufeff'+blocks.map(b=>b[0]).join('\r\n\r\n')],{type:'text/plain;charset=utf-8'}),'CALC-TC-informe.txt')
  if(!single){
- add('Revisión documental  /  Ecuador','page')
+ add('Anexo. Revisión documental del proyecto en Ecuador','page')
  add('Referencia parcial al Suplemento del Registro Oficial 11 del 25 de febrero de 2022. Verificar vigencia y aplicabilidad. Esta lista no acredita cumplimiento.')
  for(const item of checksEC)add('[   ]   '+item)
  add('Observaciones y firmas','h')
  add('____________________________________________________________________')
  add('____________________________________________________________________')
  add(' ')
- add('______________________________                 ______________________________')
- add('Representante legal                                           Profesional responsable')
- add('Fecha _______________________                 Licencia ______________________')
+ add('Representante legal ________________________________________')
+ add('Profesional responsable ____________________________________')
+ add('Licencia _____________________     Fecha _____________________')
  }
  saveTC(makeTCpdf(blocks,date),single?'CALC-TC-barrera.pdf':'CALC-TC-memoria.pdf')
 }
@@ -1113,48 +1127,58 @@ function saveTC(blob,name){
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
 function makeTCpdf(blocks,date){
- const pages=[],ctx=document.createElement('canvas').getContext('2d')
- const norm=s=>s.normalize('NFC').replace(/αγ/g,'alpha × gamma').replace(/α/g,'alpha').replace(/β/g,'beta').replace(/γ/g,'gamma').replace(/κ/g,'kappa').replace(/₁/g,'1').replace(/₀/g,'0').replace(/⁻¹/g,'^-1').replace(/−|–|—/g,'-').replace(/≤/g,'<=').replace(/≥/g,'>=').replace(/≈/g,'~').replace(/\s/g,' ').replace(/[^\x20-\x7e\xa0-\xff]/g,'?')
- const literal=s=>'('+norm(s).replace(/[\\()]/g,'\\$&')+')'
- const teal='0 .36 .34',ink='.10 .17 .23'
+ const pages=[],canvas=document.createElement('canvas'),scale=3
+ canvas.width=595*scale;canvas.height=842*scale
+ const ctx=canvas.getContext('2d')
+ ctx.scale(scale,scale)
+ const font='12px "Times New Roman", "Liberation Serif", Times, serif'
+ const clean=s=>s.normalize('NFC').replace(/αγ/g,'alpha x gamma').replace(/α/g,'alpha').replace(/β/g,'beta').replace(/γ/g,'gamma').replace(/κ/g,'kappa').replace(/₁/g,'1').replace(/₀/g,'0').replace(/⁻¹/g,'^-1').replace(/−|–|—/g,'-').replace(/≤/g,'<=').replace(/≥/g,'>=').replace(/≈/g,'~').replace(/[^\x20-\x7e\xa0-\xff]/g,'?').replace(/[\\()]/g,'\\$&')
  let y,stream
- const write=(txt,x,pos,size,font,color)=>{stream+='BT /F'+font+' '+size+' Tf '+color+' rg '+x+' '+pos+' Td '+literal(txt)+' Tj ET\n'}
+ function line(s,x,pos){
+ ctx.fillText(s,x,pos)
+ stream+='BT /F1 12 Tf 3 Tr '+x+' '+(842-pos)+' Td ('+clean(s)+') Tj ET\n'
+ }
+ function finish(){
+ line(String(pages.length+1),294,802)
+ pages.push([stream,atob(canvas.toDataURL('image/jpeg',.96).split(',')[1])])
+ }
  function page(){
- if(stream)pages.push(stream)
- stream='';y=757
- write('CALC-TC     /     FÍSICA MÉDICA',48,792,10,2,teal)
- write(date,476,792,10,1,ink)
- stream+=teal+' RG 1 w 48 781 m 547 781 l S .7 G 48 54 m 547 54 l S\n'
- write('Tomografía computarizada     /     Blindaje estructural',48,36,9,1,ink)
- write('Página '+(pages.length+1),488,36,9,1,ink)
+ if(stream)finish()
+ ctx.fillStyle='white';ctx.fillRect(0,0,595,842);ctx.fillStyle='black';ctx.font=font
+ y=80;stream='q 595 0 0 842 0 0 cm /Img Do Q\n'
  }
  page()
- for(const [text,k] of blocks){
- const big=k==='title'||k==='page',head=big||k==='h'||k==='sub',bold=head||k==='bold'||k==='result'
- const size=big?19:k==='h'?15:12,dy=size+5
- if(k==='page'||y<(head?146:bold?116:92))page()
- if(head&&!big)y-=7
- ctx.font=(bold?'bold ':'')+size+'px Arial'
- let line=''
- function printLine(){
- if(y<77)page()
- write(line,48,y,size,bold?2:1,head||k==='result'?teal:ink);y-=dy;line=''
+ const width=s=>ctx.measureText(s).width
+ for(const [raw,k] of blocks){
+ const heading=['title','page','h','sub'].includes(k)
+ const s=raw.replace(/(\d) %/g,'$1\u00a0%').replace(/\s*\|\s*/g,', ').replace(/\s*·\s+/g,', ').replace(/  \/  /g,' — ').replace(/  +/g,' ').replace(/αγ/g,'α × γ')
+ ctx.font=(heading?'bold ':'')+font
+ let lines=[],part=''
+ for(let w of s.split(' ')){
+ if(part&&width(part+' '+w)>450){lines.push(part);part=''}
+ while(width(w)>450){let n=1;while(width(w.slice(0,n+1))<=450)n++;lines.push(w.slice(0,n));w=w.slice(n)}
+ part+=(part?' ':'')+w
  }
- for(let w of norm(text).split(' ')){
- if(ctx.measureText(line+' '+w).width>480&&line)printLine()
- while(ctx.measureText(w).width>480){let n=1;while(ctx.measureText(w.slice(0,n+1)).width<=480)n++;line=w.slice(0,n);printLine();w=w.slice(n)}
- line+=(line?' ':'')+w
+ lines.push(part)
+ if(k==='page'||y+18*(Math.min(5,lines.length)-1)+(heading?54:k==='bold'?36:0)>759)page()
+ if(y>80&&heading)y+=6
+ for(const str of lines){
+ if(y>766)page()
+ ctx.font=(heading?'bold ':'')+font
+ line(str,k==='title'||k==='page'?Math.round((595-width(str))/2):72,y);y+=18
  }
- printLine();y-=k==='bold'?1:5
+ ctx.font=font
+ y+=heading?5:2
  }
- pages.push(stream)
- const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(5+2*i)+' 0 R').join(' ')+'] >>',...['Helvetica','Helvetica-Bold'].map(f=>'<< /Type /Font /Subtype /Type1 /BaseFont /'+f+' /Encoding /WinAnsiEncoding >>')]
- pages.forEach((body,i)=>objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(6+2*i)+' 0 R >>','<< /Length '+body.length+' >>\nstream\n'+body+'endstream'))
- let doc='%PDF-1.4\n',offsets=''
- objects.forEach((o,i)=>{offsets+=String(doc.length).padStart(10,'0')+' 00000 n \n';doc+=(i+1)+' 0 obj\n'+o+'\nendobj\n'})
- const start=doc.length
- doc+='xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n'+offsets+'trailer\n<< /Size '+(objects.length+1)+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n'
- return new Blob([Uint8Array.from(doc,c=>c.charCodeAt(0))],{type:'application/pdf'})
+ finish()
+ const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(4+3*i)+' 0 R').join(' ')+'] >>','<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>']
+ pages.forEach(([body,jpg],i)=>objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> /XObject << /Img '+(6+3*i)+' 0 R >> >> /Contents '+(5+3*i)+' 0 R >>','<< /Length '+body.length+' >>\nstream\n'+body+'endstream','<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n'+jpg+'\nendstream'))
+ const parts=[];let size=0,offsets=''
+ function push(str){let bytes=new Uint8Array(str.length);for(let j=0;j<str.length;j++)bytes[j]=str.charCodeAt(j);parts.push(bytes);size+=bytes.length}
+ push('%PDF-1.4\n')
+ objects.forEach((o,i)=>{offsets+=String(size).padStart(10,'0')+' 00000 n \n';push((i+1)+' 0 obj\n'+o+'\nendobj\n')})
+ push('xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n'+offsets+'trailer\n<< /Size '+(objects.length+1)+' /Root 1 0 R >>\nstartxref\n'+size+'\n%%EOF\n')
+ return new Blob(parts,{type:'application/pdf'})
 }
 function explainTC(idx,target){
  const [name,K,B,pb,con,tr,res,ratio,i,x]=lastTC[idx]
@@ -1195,7 +1219,12 @@ function explainTC(idx,target){
  line('b',(j?'Concreto estándar':'Plomo')+' · α = '+a+' mm⁻¹ · β = '+b+' mm⁻¹ · γ = '+g)
  line('p','x = ln[(('+fmt(B)+')^(−'+g+') + '+b+'/'+a+') / (1 + '+b+'/'+a+')] / ('+a+' × '+g+')'+(v>[3,300][j]?' · Fuera de curva.':' = '+fmt(v)+' mm'))
  })
- for(const [label,values] of extraTC){
+ if(!mapMode)line('p','Edwards (2025), tabla 4. Solo dispersión del paciente, sin radiación de fuga.')
+ for(const [label,values,coeff,limit] of extraTC){
+  if(coeff){
+   line('p',label+' (hasta '+limit+' mm). α = '+coeff[0]+' mm⁻¹, β = '+coeff[1]+' mm⁻¹, γ = '+coeff[2]+'. '+(typeof values[idx]==='number'?'x = '+values[idx]+' mm':values[idx]))
+   continue
+  }
   const val=values[idx]
   if(val!==undefined&&val!=='Sin datos'){
    const [mat,source,k,pairs]=vals(label==='Ladrillo'?brick:mortar)
@@ -1225,7 +1254,7 @@ function presentTC(){
  const line=(v,tag)=>{let tr=table.insertRow();for(let t of v){let el=document.createElement(tag);el.textContent=t;tr.append(el)}}
  const alt=extraTC.filter(([,v])=>v.some(x=>x!=='Sin datos'))
  const verify=rows.some(v=>v[9]>0)
- line(['Punto','Plomo','Concreto',...alt.map(([n])=>n),...(verify?['Existente vs. P']:[])],'th')
+ line(['Punto','Plomo','Concreto',...alt.map(([n,,coeff])=>n+(coeff?" (solo dispersión)":"")),...(verify?['Existente vs. P']:[])],'th')
  rows.forEach(([name,K,B,pb,con,tr,res,ratio,i,x],j)=>line([name,mm(pb,0),mm(con,1),...alt.map(([,v])=>v[j]+(Number.isFinite(+v[j])?' mm':'')),...(verify?[!x?'Sin evaluar':ratio>1?'Supera P':'Dentro de P']:[])],'td'))
  Array.from(table.rows).slice(1).forEach((row,j)=>{
  const btn=document.createElement('button');btn.type='button';btn.textContent=row.cells[0].textContent
@@ -1249,9 +1278,9 @@ function presentTC(){
  oneTC.append(title,wallCard,dataCard)
  metric(wallCard,'Plomo',pb>3?'Fuera de curva':labelNum(pb)+' mm')
  metric(wallCard,'Concreto',con>300?'Fuera de curva':labelNum(con)+' mm')
- for(const [material,values] of extraTC){
+ for(const [material,values,coeff] of extraTC){
   const value=values[idx]
-  if(value!==undefined&&value!=='Sin datos')metric(wallCard,material,Number.isFinite(+value)?labelNum(+value)+' mm':value)
+  if(value!==undefined&&value!=='Sin datos')metric(wallCard,material+(coeff?" · solo dispersión":""),Number.isFinite(+value)?labelNum(+value)+' mm':value)
  }
  metric(dataCard,'Kerma inicial semanal',labelNum(K)+' mGy/sem')
  metric(dataCard,'Transmisión requerida (B)',labelNum(B))
@@ -1320,7 +1349,7 @@ if(valid&&!mapMode&&linked()){
  summaryBox.textContent=n+' · '+d.toPrecision(5)+' mGy/sem · '+(pb>3?'Pb fuera de curva':pb.toFixed(4)+' mm Pb')+' / '+(con>300?'Concreto fuera de curva':con.toFixed(2)+' mm concreto')
 }
 updatePair(valid,C);compareRows(valid?results:[],K,C);memory.textContent='Cálculo incompleto. Revise los parámetros antes de emitir la memoria.';if(valid)report(results,K,C);forecast(valid?results:[],C);pdf.disabled=!valid;evaluateDesign(valid?results:[],C);out.textContent=''
-ecReport(valid?results:[]);lastTC=valid?results:[];presentTC();updateStats(lastTC);orient(valid?results:[],C)
+ecReport(valid?results:[]);lastTC=valid?results:[];extraTC.push(...scatterEdwardsTC(lastTC));presentTC();updateStats(lastTC);orient(valid?results:[],C)
 if(projectOn.checked&&!scenarioView.childElementCount)pdf.disabled=true
 if(pdf.disabled&&valid)memory.textContent='Corrija o desactive el anexo incompleto antes de generar la memoria.'
 if(!valid){out.textContent='Revisa el campo indicado.';return}
