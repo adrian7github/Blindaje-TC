@@ -18,21 +18,35 @@ st.title("Blindajes en tomografía computarizada")
 from streamlit.components.v1 import declare_component
 
 def registrar_visita():
-    """Una solicitud por sesión de Streamlit, sin enviar datos del proyecto."""
-    from urllib.request import urlopen
+    """Solo se conserva el total. Cada sesión de Streamlit cuenta una vez."""
+    import sqlite3
+    from contextlib import closing
     from http.client import HTTPException
+    from urllib.request import Request, urlopen
 
     clave = "visitas_calc_tc"
-    if clave not in st.session_state:
-        st.session_state[clave] = None
-        try:
-            url = "https://countapi.mileshilliard.com/api/v1/hit/calc_tc_blindaje_tc_streamlit_20261230"
-            with urlopen(url, timeout=3) as respuesta:
-                valor = int(json.loads(respuesta.read(2048))["value"])
-            if valor > 0:
-                st.session_state[clave] = valor
-        except (OSError, HTTPException, ValueError, TypeError, KeyError, OverflowError):
-            pass
+    if clave in st.session_state:
+        return st.session_state[clave]
+    remoto = 0
+    try:
+        url = "https://countapi.mileshilliard.com/api/v1/hit/calc_tc_blindaje_tc_streamlit_20261230"
+        req = Request(url, headers={"User-Agent": "CALC-TC/1.0", "Accept": "application/json"})
+        with urlopen(req, timeout=5) as respuesta:
+            valor = int(json.loads(respuesta.read(2048))["value"])
+        if 0 < valor < 2**63 - 1:
+            remoto = valor
+    except (OSError, HTTPException, ValueError, TypeError, KeyError, OverflowError) as error:
+        print("Contador", type(error).__name__, getattr(error, "code", ""))
+    total = remoto
+    try:
+        with closing(sqlite3.connect(Path.home() / ".calc_tc_visitas.sqlite")) as db, db:
+            db.execute("CREATE TABLE IF NOT EXISTS contador (id INTEGER PRIMARY KEY, total INTEGER NOT NULL)")
+            db.execute("INSERT OR IGNORE INTO contador VALUES (1, 0)")
+            db.execute("UPDATE contador SET total = max(total + 1, ?) WHERE id = 1", (remoto,))
+            total = db.execute("SELECT total FROM contador WHERE id = 1").fetchone()[0]
+    except (sqlite3.Error, OSError):
+        pass
+    st.session_state[clave] = (total, bool(remoto))
     return st.session_state[clave]
 
 
@@ -42,9 +56,10 @@ editor = declare_component("editor_tc", path=str(ROOT / "editor"))
 revision = st.query_params.get("revision") == "1"
 enviado = editor(key="tc", default=None, revision=revision)
 if not revision:
-    total = registrar_visita()
+    total, remoto = registrar_visita()
     if total:
-        visitas.caption(f"Visitas acumuladas desde el 30/12/2026: {total:,}".replace(",", "."))
+        etiqueta = "Visitas acumuladas" if remoto else "Visitas registradas en este servidor"
+        visitas.caption(f"{etiqueta}: {total:,}".replace(",", "."))
     else:
         visitas.caption("Contador de visitas temporalmente no disponible")
 if revision:
