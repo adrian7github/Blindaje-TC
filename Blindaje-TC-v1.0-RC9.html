@@ -81,10 +81,10 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
  <details><summary>Guía para elegir la ruta</summary>
  <p><b>A · CTDI₁₀₀</b> para series helicoidales con índice periférico normalizado, longitud, pitch y mAs reales por rotación.</p>
  <p><b>B · DLP</b> si conoce el producto dosis-longitud total por examen. Incluya las fases una sola vez.</p>
- <p><b>C · Mapa de radiación dispersa</b> si conoce el kerma por rotación en cada punto. La lectura ya corresponde a esa ubicación.</p>
+ <p><b>C · Lecturas del mapa de radiación</b> si dispones del kerma en aire por rotación en cada punto. Copia la lectura en µGy/rotación de la documentación del fabricante.</p>
  <p>Las rutas A y B comparten las barreras. La ruta C conserva sus propios puntos. Los datos iniciales son ejemplos académicos.</p></details>
  <details id=identityTC><summary>Identificación de la memoria (opcional)</summary><div id=metaFields></div></details>
- <label>Modelo de cálculo<select id=route><option>A · CTDI₁₀₀ periférico</option><option>B · DLP por examen</option><option>C · Mapa de radiación dispersa</option></select></label>
+ <label>Modelo de cálculo<select id=route><option>A · CTDI₁₀₀ periférico</option><option>B · DLP por examen</option><option>C · Lecturas del mapa de radiación</option></select></label>
  <fieldset id=modes><legend>Modalidad de cálculo</legend>
  <label><input type=radio name=modeTC value=single checked>Barrera individual</label>
  <label><input type=radio name=modeTC value=batch>Lote de barreras</label> <label><input type=radio name=modeTC value=diagram>Plano estándar</label>
@@ -99,13 +99,8 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
  <div id=seriesStats><div>Método<span></span></div><div>Tensión<span></span></div><div>Puntos evaluados<span></span></div><div>Superan el objetivo<span></span></div></div>
 <nav><a href="#project">Proyecto</a><a href="#workload">Carga</a><a id=navPlan href="#plan">Plano</a><a href="#barriers">Barreras</a><a href="#reviewTC">Resultados</a><a href="#design">Espesores</a><a href="#demand">Demanda</a><a href="#materials">Biblioteca</a><a href="#mortar">Mortero</a><a href="#brick">Ladrillo</a><a href="#ecuador">Ecuador</a><a href="#documento">Memoria</a></nav>
 <aside>Ejercicio de cálculo. Sin validación para obra o licenciamiento. Las cargas iniciales de CTDI y DLP proceden de NCRP 147. El mapa usa datos ficticios, sin relación con el hospital.</aside>
-<section id=project><h2>Proyecto</h2><p id=lessonStatus hidden></p><button onclick="saveProject()">Guardar proyecto</button> <button onclick="importFile.click()">Continuar proyecto</button><input id=importFile type=file accept=".json" hidden><p id=msg>Guarde antes de cerrar. Se incluyen las lecturas del mapa y se omite la imagen de referencia.</p><details><summary>Auditoría matemática</summary><p id=auditBox></p><button onclick="audit()">Repetir pruebas</button></details></section><section id=workload><h2>1. Carga semanal</h2>
-<div id=mapguide hidden>
-<aside>Ejemplo ficticio. Use solo mapas de kerma en aire sin blindaje, en µGy por rotación. No introduzca µSv, tasas ni valores por examen. Compruebe modelo, fantoma, filtro, plano, orientación y colimación total idénticos. Se admite ajuste lineal por mAs solo si está justificado para ese equipo.</aside>
-<p>La imagen sirve de guía visual. Introduce cada lectura a mano. Si cambias de ubicación, actualiza el valor. La distancia ya está considerada en el mapa.</p>
-<label>Mapa en PNG o JPG (opcional, solo consulta)<input type=file id=upload accept="image/png,image/jpeg" style="width:200px"></label>
-<img id=preview hidden style="width:100%;max-height:65vh;object-fit:contain" alt="Referencia visual sin extracción automática">
-</div><div id=normal><p id=guide>Una fila por serie helicoidal. Incluya todas las fases. Use mAs reales por rotación, sin dividirlos previamente por el pitch. Introduzca el CTDI₁₀₀ periférico normalizado del equipo para la tensión seleccionada y el fantoma correspondiente (16 cm cabeza o 32 cm cuerpo). No use CTDIvol. Si dispone de mGy por 100 mAs, divida el valor entre 100.</p>
+<section id=project><h2>Proyecto</h2><p id=lessonStatus hidden></p><button onclick="saveProject()">Guardar proyecto</button> <button onclick="importFile.click()">Continuar proyecto</button><input id=importFile type=file accept=".json" hidden><p id=msg>Guarde antes de cerrar.</p><details><summary>Auditoría matemática</summary><p id=auditBox></p><button onclick="audit()">Repetir pruebas</button></details></section><section id=workload><h2>1. Carga semanal</h2>
+<div id=normal><p id=guide>Una fila por serie helicoidal. Incluya todas las fases. Use mAs reales por rotación, sin dividirlos previamente por el pitch. Introduzca el CTDI₁₀₀ periférico normalizado del equipo para la tensión seleccionada y el fantoma correspondiente (16 cm cabeza o 32 cm cuerpo). No use CTDIvol. Si dispone de mGy por 100 mAs, divida el valor entre 100.</p>
 <p id=dlp hidden>Use el DLP medio total por examen (mGy·cm), incluidas todas las fases una sola vez. Verifique la referencia de 16 cm para cabeza y 32 cm para cuerpo.
 </p></div><div id=protocolos></div>
  <section hidden id="lessonPanel" style="border:1px solid #91c6c4;background:#f4faf9;padding:16px;border-radius:12px">
@@ -461,15 +456,14 @@ body.equivTC #eqTC{display:block!important;padding:0;font-family:"Times New Roma
 <script>
 const curves={120:[[2.246,5.73,.547],[.0383,.0142,.658]],140:[[2.009,3.99,.342],[.0336,.0122,.519]]}
 let ct=true,mapMode=false,sets=[null,null,null],points=[null,null],seq=0
-upload.onchange=()=>{if(preview.src)URL.revokeObjectURL(preview.src);preview.hidden=!upload.files.length;if(!preview.hidden)preview.src=URL.createObjectURL(upload.files[0])}
 function syncMap(){
  for(let point of puntos.children){
  let box=point.querySelector('.readings')
  for(let el of [...box.children])if(!protocolos.querySelector('#'+el.dataset.key))el.remove()
  for(let series of protocolos.children){
  let el=box.querySelector('[data-key="'+series.id+'"]')
- if(!el){el=document.createElement('label');el.dataset.key=series.id;el.innerHTML='<span></span><input type=number step=any>';box.append(el);return el}
- el.firstChild.textContent=series.querySelector('input').value+' · µGy/rotación'
+ if(!el){el=document.createElement('label');el.dataset.key=series.id;el.innerHTML='<span></span><input type=number step=any>';box.append(el)}
+ el.firstChild.textContent=series.querySelector('input').value+' · Kerma en el punto (µGy/rotación)'
  }
  }
 }
@@ -515,7 +509,7 @@ if(!scan){
 }
 if(mapMode&&scan){
 row.id='serie'+(++seq)
-row.innerHTML='<label>Mapa / protocolo<input value="'+name+'"></label>'+field('Rotaciones/sem',n)+field('mAs ref./rot.',v)+field('mAs clín./rot.',p)+'<label>kVp del mapa<select><option>120</option><option>140</option></select></label><button onclick="this.parentNode.remove();calc()">Quitar</button><div></div>'
+row.innerHTML='<label>Mapa / protocolo<input value="'+name+'"></label>'+field('Rotaciones por semana',n)+field('mAs de referencia por rotación',v)+field('mAs clínicos por rotación',p)+'<label>Tensión del mapa (kVp)<select><option>120</option><option>140</option></select></label><button onclick="this.parentNode.remove();calc()">Quitar</button><div></div>'
 }
 if(scan){
  const token=row.querySelector('input')
@@ -949,18 +943,18 @@ function restore(p){
  check(p.rotation===undefined||Number.isInteger(p.rotation)&&p.rotation>=0&&p.rotation<360);refAngleTC.value=Number.isInteger(p.referenceAngle)&&p.referenceAngle>=0&&p.referenceAngle<360?p.referenceAngle:-1;rotTC.value=p.rotation??0;libraryTC=restored;recordStatus.textContent="";recordFields.querySelectorAll("input").forEach(e=>e.value="");fill(brick,brickVals);fill(mortar,mortarVals);fill(ecData,ec?ec.data:ecNames.map(()=>''));designOn.checked=config[0];fill(specs,config.slice(1));scenarios=projected;recallDemand(p.active);sets=newSets;points=newPts;selected=p.selected;kv.value=p.kv;fill(geom,geometry);legacyTC.textContent=legacy?'Plano anterior. El retiro común antiguo ('+p.geom[6]+' m) incluía la barrera. Confirme la altura libre TC y complete los campos vacíos antes de recalcular puntos vinculados.':'';fill(metaFields,p.meta)
  active=p.active;route.selectedIndex=active;ct=active===0;mapMode=active===2
  protocolos.replaceChildren(...sets[active]);puntos.replaceChildren(...points[+mapMode])
- guide.hidden=!ct;dlp.hidden=ct;normal.hidden=mapMode;mapguide.hidden=!mapMode
+ guide.hidden=!ct;dlp.hidden=ct;normal.hidden=mapMode
  groupRows=[null,null];individualRows=[null,null];chosenWall=0
  inPlan=layout?.mode==='diagram'
  rayBanks=inPlan?newPts.map(a=>a||[]):[[],[]]
  doors=inPlan?(layout.doors||rayBanks.map(a=>a.filter(r=>r.dataset.kind).map(r=>({id:r.dataset.oid,kind:r.dataset.kind,side:+r.dataset.side,pos:+r.dataset.pos})))):[[],[]]
  groupOpen=!!layout&&layout.mode!=='single'
  modes.querySelector('[value="'+(layout?.mode||'single')+'"]').checked=true
- lessonMode=p.academicBasement===true;upload.value='';upload.onchange();calc()
+ lessonMode=p.academicBasement===true;calc()
 }
 importFile.onchange=async()=>{
  let file=importFile.files[0];if(!file)return
- try{let p=JSON.parse(await file.text());if(confirm('¿Sustituir los datos de esta sesión por el proyecto seleccionado?')){restore(p);msg.textContent='Proyecto abierto. Revisa las distancias y pulsa Calcular. Si usas un mapa, vuelve a adjuntar su imagen.'}}
+ try{let p=JSON.parse(await file.text());if(confirm('¿Sustituir los datos de esta sesión por el proyecto seleccionado?')){restore(p);msg.textContent='Proyecto abierto. Revisa las distancias y pulsa Calcular.'}}
  catch{msg.textContent='No se pudo abrir el proyecto. Selecciona el archivo JSON guardado en CALC-TC.'}
  finally{importFile.value=''}
 }
@@ -2177,11 +2171,11 @@ document.oninput=e=>{
  sets[active]=[...protocolos.children];points[+mapMode]=[...puntos.children]
  active=route.selectedIndex;ct=active===0;mapMode=active===2
  protocolos.replaceChildren(...(sets[active]||[]));puntos.replaceChildren(...(points[+mapMode]||[]))
- guide.hidden=!ct;dlp.hidden=ct;normal.hidden=mapMode;mapguide.hidden=!mapMode
+ guide.hidden=!ct;dlp.hidden=ct;normal.hidden=mapMode
  if(!sets[active]){
  if(mapMode){
- add(true,'Demo A',1000,100,200);add(false,'Punto A',3,1,.02)
- puntos.querySelector('.readings input').value=1.5
+ add(true,'Mapa 1','','','');add(false,'Punto A','',1,.02)
+ 
  }else load()
  }
  if(inPlan){
@@ -2294,7 +2288,7 @@ function simpleView(){
  desk.id='tcDesk';left.id='tcResults';right.id='tcInputs';intro.id='tcIntro'
  workload.before(desk);desk.append(left,right)
  project.querySelector('h2').textContent='Guardar o recuperar datos'
- project.querySelector('#msg').textContent='Guarda el cálculo actual en tu equipo. Para continuar, abre el archivo y pulsa Calcular. Si usas un mapa, vuelve a adjuntar su imagen.'
+ project.querySelector('#msg').textContent='Guarda el cálculo actual en tu equipo. Para continuar, abre el archivo y pulsa Calcular.'
  fileBox.querySelector('summary').textContent='Guardar o continuar proyecto'
  const workloadText=document.createElement('p')
  workloadText.id='workloadText';protocolos.before(workloadText)
@@ -2339,6 +2333,8 @@ function simpleView(){
  const eqTitle=document.createElement('h3');eqTitle.textContent='Resultado';eqResult.prepend(eqTitle)
  const refresh=()=>{
    normal.hidden=mapMode
+   workload.querySelector('h2').textContent=mapMode?'1. Datos del mapa y carga semanal':'1. Carga semanal'
+   const addStudy=workload.querySelector(':scope > button');if(addStudy)addStudy.textContent=mapMode?'+ Protocolo':'+ Estudio o fase'
    const batch=groupMode();refreshWalls()
    geo.hidden=true
    if(!batch)geo.open=false
