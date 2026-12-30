@@ -6,7 +6,7 @@ import streamlit as st
 from motor import evaluar
 
 ROOT = Path(__file__).parent
-st.set_page_config(page_title="CALC-TC · Blindajes en tomografía", layout="wide")
+st.set_page_config(page_title="CALC-TC - Blindajes en tomografía", layout="wide")
 st.markdown("""<style>
 .block-container {padding-top: 3.4rem; padding-bottom: 1rem}
 div.stButton > button, div.stDownloadButton > button {
@@ -17,9 +17,36 @@ div.stButton > button, div.stDownloadButton > button {
 st.title("Blindajes en tomografía computarizada")
 from streamlit.components.v1 import declare_component
 
+def registrar_visita():
+    """Una solicitud por sesión de Streamlit, sin enviar datos del proyecto."""
+    from urllib.request import urlopen
+    from http.client import HTTPException
+
+    clave = "visitas_calc_tc"
+    if clave not in st.session_state:
+        st.session_state[clave] = None
+        try:
+            url = "https://countapi.mileshilliard.com/api/v1/hit/calc_tc_blindaje_tc_streamlit_20261230"
+            with urlopen(url, timeout=3) as respuesta:
+                valor = int(json.loads(respuesta.read(2048))["value"])
+            if valor > 0:
+                st.session_state[clave] = valor
+        except (OSError, HTTPException, ValueError, TypeError, KeyError, OverflowError):
+            pass
+    return st.session_state[clave]
+
+
+visitas = st.empty()
+
 editor = declare_component("editor_tc", path=str(ROOT / "editor"))
 revision = st.query_params.get("revision") == "1"
 enviado = editor(key="tc", default=None, revision=revision)
+if not revision:
+    total = registrar_visita()
+    if total:
+        visitas.caption(f"Visitas acumuladas desde el 30/12/2026: {total:,}".replace(",", "."))
+    else:
+        visitas.caption("Contador de visitas temporalmente no disponible")
 if revision:
     st.header("Revisión numérica independiente")
     st.caption(
@@ -37,11 +64,11 @@ if revision:
         "Abrir JSON del calculador", type="json", disabled=bool(enviado)
     )
     casos = [
-        "CTDI₁₀₀ · NCRP 147",
-        "DLP · NCRP 147",
-        "Mapa manual · simulación",
-        "DLP · OIEA, punto B",
-        "DLP · OIEA, cinco puntos A–E",
+        "CTDI₁₀₀ — NCRP 147",
+        "DLP — NCRP 147",
+        "Mapa manual — simulación",
+        "DLP — OIEA, punto B",
+        "DLP — OIEA, cinco puntos A–E",
     ]
     caso = st.selectbox("Ejemplo", casos, disabled=bool(enviado) or archivo is not None)
     factor = st.slider("Carga respecto al registro (%)", 10, 300, 100, 5)
@@ -80,9 +107,9 @@ if revision:
         )
         st.stop()
     metodo = ["CTDI₁₀₀", "DLP", "Mapa manual"][p["active"]]
-    st.subheader(f"{metodo} · {p['kv']} kVp")
+    st.subheader(f"{metodo} — {p['kv']} kVp")
     if not enviado and not archivo and caso == casos[4]:
-        st.info("OIEA · Cap. 24, fig. 24.5, pp. 657–658. Se usaron las distancias y ocupaciones del ejercicio. El DLP incluye 1,4 una sola vez. P = 0,02 mGy/sem, 120 kVp y 0 mm existentes son supuestos ilustrativos. Los espesores se recalculan y no son especificaciones de obra.")
+        st.info("OIEA — Cap. 24, fig. 24.5, pp. 657–658. Se usaron las distancias y ocupaciones del ejercicio. El DLP incluye 1,4 una sola vez. P = 0,02 mGy/sem, 120 kVp y 0 mm existentes son supuestos ilustrativos. Los espesores se recalculan y no son especificaciones de obra.")
         st.write("La ocupación del pasillo (T = 1/8) reduce el kerma ponderado sin cambiar el kerma incidente.")
         st.table([{"Punto": f["punto"], "K (mGy/sem)": round(f["K"], 6), "T": f["T"], "K × T (mGy/sem)": round(f["K"]*f["T"],6)} for f in filas])
         st.download_button("Descargar ejemplo base al 100 %", json.dumps(p,ensure_ascii=False,indent=2).encode(),"OIEA-TC-A-E.json","application/json")
@@ -145,7 +172,7 @@ if revision:
             "B": mostrar(f["B"]),
             "Pb (mm)": mostrar(f["Pb"]),
             "Concreto (mm)": mostrar(f["concreto"]),
-            "Existente": f"{f['mm']} mm · {f['existente']}",
+            "Existente": f"{f['mm']} mm — {f['existente']}",
             "K ponderado (mGy/sem)": ("≤ " if f["cota"] else "") + mostrar(f["residual"]) if f["mm"] else "—",
             "Evaluación": f["estado"],
         }
@@ -181,21 +208,21 @@ if revision:
 
     if p["active"] == 1:
         from sensibilidad import comparar
-        st.subheader("DLP · Sensibilidad a los factores de dispersión")
-        st.write("Factores a 1 m en µGy por mGy·cm. NCRP 147 usa 0,09 para cabeza y 0,36 para cuerpo. Se exploran los extremos BIR con 0,14 para cabeza y 0,30 o 0,36 para cuerpo.")
+        st.subheader("DLP — Sensibilidad a los factores de dispersión")
+        st.write("Factores a 1 m en µGy por mGy cm. NCRP 147 usa 0,09 para cabeza y 0,36 para cuerpo. Se exploran los extremos BIR con 0,14 para cabeza y 0,30 o 0,36 para cuerpo.")
         st.caption("Comparación parcial con curvas NCRP comunes. Sin asignación angular ni correcciones por gantry. No constituye un diseño BIR completo ni un intervalo de confianza. El porcentaje compara el kerma con NCRP.")
         datos = comparar(p, factor / 100)
         st.table([{"Punto": x["punto"], "Escenario": x["escenario"], "K (mGy/sem)": mostrar(x["K"]), "Δ K (%)": round(x["delta_porcentaje"], 2), "B": mostrar(x["B"]), "Pb (mm)": mostrar(x["Pb_mm"]), "Concreto (mm)": mostrar(x["concreto_mm"])} for x in datos])
         st.download_button("Descargar sensibilidad DLP", json.dumps({"kVp":p["kv"],"carga_porcentaje":factor,"resultados":datos},ensure_ascii=False,indent=2).encode(), "sensibilidad-DLP.json","application/json")
-        st.markdown("[OIEA · Diagnostic Radiology Physics, capítulo 24](https://www.proteccionradiologica.cl/wp-content/uploads/2016/08/5-Pub1564-Libro-handbook-Fisica-para-imagenes-radiologicas.pdf#page=683)")
+        st.markdown("[OIEA — Diagnostic Radiology Physics, capítulo 24](https://www.proteccionradiologica.cl/wp-content/uploads/2016/08/5-Pub1564-Libro-handbook-Fisica-para-imagenes-radiologicas.pdf#page=683)")
 
-        with st.expander("Dispersión angular · frontal, posterior y gantry"):
+        with st.expander("Dispersión angular — frontal, posterior y gantry"):
             from angular_tc import sectores
             st.write("Ángulo desde el plano de exploración. El frente es negativo y la parte posterior positiva. Se simulan tres orientaciones para cada punto, sin asignarlas al plano.")
             st.warning("Comparación exploratoria. No reduzca el blindaje por la sombra del gantry sin verificar cobertura y datos del equipo. En −20° y +40° use el sector adyacente de mayor dispersión. No se altera la memoria nominal.")
-            st.caption("Factores a 1 m en µGy por mGy·cm, cabeza / cuerpo. Frontal de −90° a −20° · 0,14 / 0,36. Gantry entre −20° y +40° · 0,014 / 0,04. Posterior de +40° a +90° · 0,14 / 0,30. Se mantienen las curvas de transmisión NCRP.")
+            st.caption("Factores a 1 m en µGy por mGy cm, cabeza / cuerpo. Frontal de −90° a −20° — 0,14 / 0,36. Gantry entre −20° y +40° — 0,014 / 0,04. Posterior de +40° a +90° — 0,14 / 0,30. Se mantienen las curvas de transmisión NCRP.")
             ang = sectores(p, factor / 100)
             st.table([{"Punto":x["punto"],"Sector supuesto":x["sector"],"K (mGy/sem)":mostrar(x["K"]),"B":mostrar(x["B"]),"Pb (mm)":mostrar(x["Pb"]),"Concreto (mm)":mostrar(x["concreto"])} for x in ang])
             st.download_button("Descargar escenarios angulares",json.dumps({"kVp":p["kv"],"porcentaje":factor,"escenarios":ang},ensure_ascii=False,indent=2).encode(),"escenarios-TC.json","application/json")
-            st.markdown("[Factores de dispersión · AAPM, diapositiva 21](https://amos3.aapm.org/abstracts/pdf/155-55110-1531640-161130-419053356.pdf#page=21)")
+            st.markdown("[Factores de dispersión — AAPM, diapositiva 21](https://amos3.aapm.org/abstracts/pdf/155-55110-1531640-161130-419053356.pdf#page=21)")
 
