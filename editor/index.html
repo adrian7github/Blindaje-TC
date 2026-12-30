@@ -391,6 +391,12 @@ body.drawLayout #puntos article>label{max-width:620px}
 #project{margin:8px 0;padding:4px}
 #project button{padding:8px 12px;box-shadow:none}
 }</style><style>
+body.drawLayout #puntos{display:none}
+.rayItem{display:grid;grid-template-columns:1.3fr 1fr .7fr .85fr 1fr .9fr auto;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid #d2e3e3;font-size:14px}
+.rayItem strong{overflow-wrap:anywhere;color:#075e58}
+#roomEntry .rayItem label{display:block;font-size:13px;min-width:0}
+#roomEntry .rayItem input,#roomEntry .rayItem select{width:100%;min-width:0;display:block;margin-top:5px}
+@media(max-width:850px){.rayItem{grid-template-columns:1fr 1fr}.rayItem strong{grid-column:1/-1}}
 #roomEntry .tcSketch{grid-template-columns:105px repeat(2,minmax(0,1fr));margin:16px 0}
 #roomEntry .tcRail{display:flex;flex-direction:column;gap:8px;padding-top:34px}
 #roomEntry .tcRail button,#roomEntry canvas{touch-action:none;cursor:grab;user-select:none}
@@ -791,9 +797,9 @@ function snapshot(){rememberDemand()
 }
 function saveProject(){
  const projectTC=snapshot()
- projectTC.layout={mode:groupMode()?(diagramMode()?'diagram':'batch'):'single',rows:projectTC.sites.map((list,key)=>{
+ projectTC.layout={doors:diagramMode()?doors:null,mode:groupMode()?(diagramMode()?'diagram':'batch'):'single',rows:projectTC.sites.map((list,key)=>{
   const group=key===+mapMode?wallRows():points[key]
-  return list&&group.map(r=>({kind:r.dataset.kind||'',side:+r.dataset.side||0,room:roomTC(r),pos:+r.dataset.pos||null,placed:!!r.dataset.placed}))
+  return list&&group.map(r=>({kind:r.dataset.kind||'',side:+r.dataset.side||0,room:roomTC(r),pos:+r.dataset.pos||null,placed:!!r.dataset.placed,oid:r.dataset.oid||'',outer:r.dataset.outer==='1'}))
  })}
  let json=JSON.stringify(projectTC)
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download='Proyecto-TC.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
@@ -802,6 +808,9 @@ function readLayoutTC(p){
  if(!p.layout)return null
  const layout=p.layout
  if(!['single','batch','diagram'].includes(layout.mode)||!Array.isArray(layout.rows)||layout.rows.length!==2)throw Error()
+ if(layout.mode==='diagram'&&layout.doors){
+  if(!Array.isArray(layout.doors)||layout.doors.length!==2||layout.doors.some(a=>!Array.isArray(a)||a.some(o=>!['Puerta','Ventana'].includes(o.kind)||!/^([PV])[0-9]+$/.test(o.id)||![0,1,2,3].includes(o.side)||!Number.isFinite(o.pos)||o.pos<=0||o.pos>=1)))throw Error()
+ }
  layout.rows.forEach((list,key)=>{
   if(!list){if(p.sites[key])throw Error();return}
   if(!Array.isArray(list)||list.length!==p.sites[key].length)throw Error()
@@ -809,11 +818,11 @@ function readLayoutTC(p){
   list.forEach((o,j)=>{
    if(!o||!['','Puerta','Ventana'].includes(o.kind)||!Number.isInteger(o.side)||o.side<0||o.side>(o.kind?3:5)||typeof o.room!=='string'||o.room.length>60||p.sites[key][j][0]!==null)throw Error()
    if(o.kind){if(!Number.isFinite(o.pos)||o.pos<=0||o.pos>=1)throw Error()}
-   else{if(seen.has(o.side))throw Error();seen.add(o.side)}
+   else{if(layout.mode!=='diagram'&&seen.has(o.side))throw Error();seen.add(o.side)}
   })
-  if(list.length>1&&![0,1,2,3].every(i=>seen.has(i)))throw Error()
+  if(layout.mode!=='diagram'&&list.length>1&&![0,1,2,3].every(i=>seen.has(i)))throw Error()
  })
- if((layout.mode!=='single')!==(layout.rows[+(p.active===2)].length>1))throw Error()
+ if(layout.mode!=='diagram'&&(layout.mode!=='single')!==(layout.rows[+(p.active===2)].length>1))throw Error()
  return layout
 }
 function restore(p){
@@ -855,9 +864,14 @@ function restore(p){
  let label=document.createElement('label');label.dataset.key=s.id;label.innerHTML='<span></span><input type=number step=any>';row.querySelector('.readings').append(label)
  }
  fill(row,v);row.syncExisting()
- if(layout&&locations.length>1){
+ if(layout&&(layout.mode==='diagram'||locations.length>1)){
   const o=layout.rows[i][j]
   decorateWallTC(row,o.side,o.kind,o.kind?o.side:undefined,v[0])
+  if(layout.mode==='diagram'){
+   row.dataset.outer=o.outer?'1':'0'
+   row.dataset.oid=o.kind?(o.oid||o.kind[0]+(j+1)):''
+   row.dataset.pos=Number.isFinite(o.pos)&&o.pos>0&&o.pos<1?String(o.pos):'0.5'
+  }
   row.dataset.room=o.room;row.querySelector('textarea').value=o.room
   if(o.kind){row.dataset.pos=String(o.pos);if(o.placed)row.dataset.placed='1'}
  }
@@ -885,6 +899,9 @@ function restore(p){
  protocolos.replaceChildren(...sets[active]);puntos.replaceChildren(...points[+mapMode])
  guide.hidden=!ct;dlp.hidden=ct;normal.hidden=mapMode;mapguide.hidden=!mapMode
  groupRows=[null,null];individualRows=[null,null];chosenWall=0
+ inPlan=layout?.mode==='diagram'
+ rayBanks=inPlan?newPts.map(a=>a||[]):[[],[]]
+ doors=inPlan?(layout.doors||rayBanks.map(a=>a.filter(r=>r.dataset.kind).map(r=>({id:r.dataset.oid,kind:r.dataset.kind,side:+r.dataset.side,pos:+r.dataset.pos})))):[[],[]]
  groupOpen=!!layout&&layout.mode!=='single'
  modes.querySelector('[value="'+(layout?.mode||'single')+'"]').checked=true
  lessonMode=p.academicBasement===true;upload.value='';upload.onchange();calc()
@@ -1390,7 +1407,7 @@ function initWalls(){
 function syncNamesTC(){
  const names=diagramMode()?cardinalTC:['Pared 1','Pared 2','Pared 3','Pared 4']
  wallTitles.splice(0,4,...names)
- if(!groupMode())return
+ if(!groupMode()||diagramMode())return
  wallRows().forEach((row,i)=>{
   if(i<4&&!row.dataset.kind){
    const field=row.querySelector('input')
@@ -1400,21 +1417,12 @@ function syncNamesTC(){
  })
 }
 function modeChanged(){
- const next=groupMode()
- if(next!==groupOpen){
- const key=+mapMode
- if(next){
- individualRows[key]=wallRows()
- puntos.replaceChildren(...(groupRows[key]||[]))
- if(!puntos.children.length)initWalls()
- }else{
- groupRows[key]=wallRows()
- puntos.replaceChildren(...(individualRows[key]||[]))
- if(!puntos.children.length)add(false,'Área',3,1,.02)
- }
- points[key]=wallRows();groupOpen=next;chosenWall=0
- }
- calc()
+ const key=+mapMode,bank=(plan,group)=>plan?rayBanks:group?groupRows:individualRows
+ bank(inPlan,groupOpen)[key]=wallRows()
+ inPlan=diagramMode();groupOpen=groupMode()
+ puntos.replaceChildren(...(bank(inPlan,groupOpen)[key]||[]))
+ if(!puntos.children.length&&!inPlan){if(groupOpen)initWalls();else add(false,'Área',3,1,.02)}
+ points[key]=wallRows();chosenWall=0;calc()
 }
 function roomTC(row){return (row.dataset.room||'').trim()}
 function diagramDataTC(){
@@ -1428,6 +1436,7 @@ function diagramDataTC(){
 }
 const edgesTC=[[158,107,442,107],[442,107,442,319],[158,319,442,319],[158,107,158,319],[63,126,537,126],[63,300,537,300]]
 function diagramDrawTC(ctx,vertical,selected=-1){
+ if(diagramMode()){ctx.save();ctx.scale(600/420,426/308);drawRays(ctx,vertical,true);ctx.restore();return []}
  const data=diagramDataTC(),hits=[]
  ctx.save()
  ctx.fillStyle='#f3f7f8';ctx.fillRect(0,0,600,426)
@@ -1494,6 +1503,14 @@ function resultSketchTC(){
   diagramDrawTC(canvases[1].getContext('2d'),true)
  }
  paint()
+ if(diagramMode()){
+  data.forEach(d=>{
+   const el=document.createElement('div')
+   el.textContent=(d.j+1)+'. '+d.name+(d.room?' · '+d.room:'')+' · '+d.d+' · Pb '+d.pb+' · Concreto '+d.con
+   views.children[+(d.side>=4)].append(el)
+  })
+  return box
+ }
  if(!openings.length)return box
  for(const hit of hits)if(!puntos.children[hit.j].dataset.pos){
   const [x,y,u,v]=edgesTC[data[hit.j].side]
@@ -1559,39 +1576,109 @@ function resultSketchTC(){
 function sketchData(){
  return wallRows().map(r=>({name:vals(r)[0],placed:!!r.dataset.placed||diagramMode(),side:+r.dataset.side,kind:r.dataset.kind,d:wallDistance(r)}))
 }
-function sketchDraw(ctx,data,vertical,active=-1){
- ctx.save()
- ctx.fillStyle='#f3f8f8';ctx.fillRect(0,0,420,308)
- ctx.lineCap='round';ctx.textAlign='center';ctx.textBaseline='middle'
- const line=(x,y,u,v,color,w)=>{ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=w;ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()}
- const label=(t,x,y,c='#17354a',size=14)=>{ctx.font='600 '+size+'px Arial';ctx.fillStyle=c;ctx.fillText(t,x,y,158)}
- const sides=[[90,56,330,56],[330,56,330,252],[330,252,90,252],[90,252,90,56],[45,73,375,73],[45,235,375,235]]
- ctx.fillStyle='white';ctx.fillRect(vertical?45:90,vertical?73:56,vertical?330:240,vertical?162:196)
- const coords=[[210,10],[373,144],[210,280],[47,144],[210,21],[210,265]]
- let hits=[]
- for(let i of vertical?[4,5]:[0,1,2,3]){
- const [x,y,u,v]=sides[i], [a,b]=coords[i],j=data.findIndex(r=>r.side===i&&!r.kind)
- const color=j>=0&&j===active?'#ce590e':'#12675f'
- line(210,154,(x+u)/2,(y+v)/2,'#bdd2d6',1.5)
- line(x,y,u,v,color,5)
- label(wallTitles[i],a,b,color);label(j<0?(active<0?'Sin evaluar':'Añadir'):data[j].d,a,b+18,'#234359',13)
- hits.push([a,b+8,j,i]);hits.push([(x+u)/2,(y+v)/2,j,i])
- const items=data.map((r,k)=>({...r,k})).filter(r=>r.kind&&r.side===i&&r.placed)
- items.forEach((r,k)=>{
- const pos=+puntos.children[r.k].dataset.pos
- const f=pos?(i>=2?1-pos:pos):((k+1)/(items.length+1)),xx=x+(u-x)*f,yy=y+(v-y)*f
- const t=Math.min(.065,.36/(items.length+1))
- line(xx-(u-x)*t,yy-(v-y)*t,xx+(u-x)*t,yy+(v-y)*t,r.k===active?'#ce590e':r.kind==='Puerta'?'#79529e':'#258ac3',9)
- const px=xx+[0,-20,0,20][i],py=yy+[20,0,-20,0][i]
- if(items.length<=8)label((r.kind==='Puerta'?'P':'V')+(r.k+1),px,py,'#17354a',12)
- hits.unshift([xx,yy,r.k,i])
- })
- }
- ctx.fillStyle='#00695f';ctx.beginPath();ctx.arc(210,154,7,0,Math.PI*2);ctx.fill()
- label('Isocentro',210,176,'#00695f',13);ctx.restore();return hits
+let rayBanks=[[],[]],doors=[[],[]],inPlan=false
+const openingsNow=()=>doors[+mapMode]
+const rayEdges=[[90,56,330,56],[330,56,330,252],[90,252,330,252],[90,56,90,252],[45,73,375,73],[45,235,375,235]]
+function endpoint(i,f,ext){
+ const [x,y,u,v]=rayEdges[i],k=ext?22:0
+ return [x+(u-x)*f+k*[0,1,0,-1,0,0][i],y+(v-y)*f+k*[-1,0,1,0,-1,1][i]]
 }
-function measurePlan(side,j,kind,f,outer){
- const row=wallRows()[j],below=side===5,above=side===4
+function drawRays(ctx,vertical,results=false){
+ const rows=wallRows(),reserved=[[210,154,19],[210,173,31]],tags=[]
+ ctx.save();ctx.fillStyle='#f3f8f8';ctx.fillRect(0,0,420,308)
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineCap='round'
+ function line(x,y,u,v,color,w){ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=w;ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()}
+ function label(x,y,s,c,size=12,max=90){ctx.font='600 '+size+'px Arial';ctx.fillStyle=c;ctx.fillText(s,x,y,max)}
+ ctx.fillStyle='white';ctx.fillRect(vertical?45:90,vertical?73:56,vertical?330:240,vertical?162:196)
+ ctx.setLineDash([4,4]);ctx.strokeStyle='#648690'
+ if(vertical){line(45,51,375,51,'#648690',1);line(45,257,375,257,'#648690',1)}
+ else ctx.strokeRect(68,34,284,240)
+ ctx.setLineDash([])
+ for(const i of vertical?[4,5]:[0,1,2,3]){
+  line(...rayEdges[i],'#116961',4)
+  const [x,y]=[[210,15],[381,154],[210,292],[39,154],[210,25],[210,282]][i]
+  label(x,y,wallTitles[i],'#124954',14)
+  const items=rows.map((r,j)=>({r,j})).filter(({r})=>!r.dataset.kind&&+r.dataset.side===i)
+  if(results&&items.length){
+   const text=items.length===1?'Pb '+diagramDataTC()[items[0].j].pb:items.length+' puntos'
+   label(x,y+(i===2?-11:12),text,'#00695f',11,i===1||i===3?54:130)
+  }
+ }
+ rows.forEach((r,j)=>{
+  const i=+r.dataset.side
+  if((i>=4)!==!!vertical)return
+  const [x,y]=endpoint(i,+r.dataset.pos||.5,r.dataset.outer==='1')
+  const c=r.dataset.kind?'#80519e':'#146f76'
+  line(210,154,x,y,c,1.6)
+  ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,3,0,7);ctx.fill()
+  tags.push({x,y,c,j,t:wallDistance(r)})
+ })
+ if(!vertical)for(const o of openingsNow()){
+  const [x,y]=endpoint(o.side,o.pos,false),a=o.side%2?0:10,b=a?0:10,c=o.kind==='Puerta'?'#714297':'#1678ad'
+  line(x-a,y-b,x+a,y+b,c,9)
+  const u=x+[0,13,0,-13][o.side],v=y+[-12,0,12,0][o.side]
+  label(u,v,o.id,c,10,24);reserved.push([u,v,13])
+ }
+ for(const {x,y,c,j,t} of tags){
+  let found=false
+  for(const size of [12,10]){
+   for(const k of [.62,.81,.43,.91,.31,.71,.52]){
+    const a=210+(x-210)*k,b=154+(y-154)*k,w=Math.min(42,t.length*size*.28+5)
+    if(reserved.some(([u,v,h])=>Math.abs(a-u)<w+h&&Math.abs(b-v)<17))continue
+    reserved.push([a,b,w]);ctx.fillStyle='white';ctx.fillRect(a-w,b-8,2*w,16)
+    label(a,b,t,c,size,w*2-3);found=true;break
+   }
+   if(found)break
+  }
+ }
+ ctx.fillStyle='#00695f';ctx.beginPath();ctx.arc(210,154,7,0,7);ctx.fill()
+ label(210,173,'Isocentro','#00695f')
+ ctx.restore()
+}
+function placeOpening(kind,o,i,f){
+ const list=openingsNow()
+ if(o&&wallRows().some(r=>r.dataset.oid===o.id)){alert('Elimina primero las mediciones de esta abertura para cambiar su posición.');return}
+ const gap=i%2?.12:.09
+ const slots=Array.from({length:87},(_,j)=>(7+j)/100).filter(x=>list.every(d=>d===o||d.side!==i||Math.abs(x-d.pos)>=gap)).sort((a,b)=>Math.abs(a-f)-Math.abs(b-f))
+ if(!slots.length){alert('No hay espacio libre en ese tramo.');return}
+ if(!o){
+  let n=1
+  while(list.some(d=>d.id===kind[0]+n))n++
+  o={kind,id:kind[0]+n};list.push(o)
+ }
+ Object.assign(o,{side:i,pos:slots[0]});calc()
+}
+function rayFields(panel){
+ const rows=wallRows()
+ if(!rows.length)return
+ const section=document.createElement('div');panel.append(section)
+ section.innerHTML='<h3>Puntos trazados</h3><p>Espesor existente opcional. Deja el campo vacío para omitir la comprobación.</p>'
+ rows.forEach((r,j)=>{
+  const line=document.createElement('div');line.className='rayItem'
+  line.innerHTML='<strong></strong><label>Área contigua<input maxlength="60" placeholder="Oficina"></label><label>Ocupación T<input type=number min=0 max=1 step=any></label><label>P (mGy/sem)<input type=number min=0 step=any></label><label>Material<select><option>Plomo</option><option>Concreto</option></select></label><label>Espesor (mm)<input type=number min=0 step=any placeholder="Opcional"></label><button type=button>Quitar</button>'
+  line.querySelector('strong').textContent=(j+1)+'. '+vals(r)[0]+' · '+wallDistance(r)
+  const [name,d,t,p,m,z]=r.querySelectorAll('input,select')
+  const sources=[r.querySelector('textarea'),t,p,m,z]
+  if(mapMode)for(const v of r.querySelectorAll('.readings input')){
+   const label=v.parentElement.cloneNode(true);line.insertBefore(label,line.lastChild);sources.push(v)
+  }
+  line.querySelectorAll('input,select').forEach((el,k)=>{
+   const src=sources[k]
+   el.value=src===z&&!+src.value?'':src.value
+   el.oninput=e=>{
+    e.stopPropagation();src.value=src===z&&!el.value?'0':el.value
+    if(!k)r.dataset.room=el.value
+    if(src===m||src===z)r.syncExisting()
+    if(src===p)ecPoint(r).querySelector('select').value='Pendiente'
+   }
+  })
+  line.lastChild.onclick=()=>{r.remove();calc()}
+  section.append(line)
+ })
+}
+function measurePlan(side,opening,f,outer){
+ const kind=opening?.kind
+ const row=null,below=side===5,above=side===4
  const shift=below?-1.7:above?.5:.3
  const dialog=document.createElement('dialog')
  dialog.className='tcMeasure'
@@ -1601,7 +1688,7 @@ function measurePlan(side,j,kind,f,outer){
  if(!kind&&!row?.dataset.kind)dialog.querySelector('h3').textContent=wallTitles[side]
  selector.options[1].text=below?'Piso inferior − 1,70 m':above?'Piso superior + 0,50 m':'Cara exterior + 0,30 m'
  selector.selectedIndex=+outer
- if(!outer&&row&&!kind&&f==null)field.value=vals(row)[1]
+ 
  function preview(){
   const ext=selector.selectedIndex
   dialog.querySelector('span').textContent='Desde el isocentro hasta '+(!ext?'el punto ocupado':below?'el piso terminado inferior':above?'el piso terminado superior':'la cara exterior de la barrera')+' (m)'
@@ -1619,32 +1706,34 @@ function measurePlan(side,j,kind,f,outer){
   e.preventDefault()
   const total=preview()
   if(!(total>0&&Number.isFinite(total)))return
-  const target=kind?makeWall(-1,kind,side):row||makeWall(side)
+  const target=makeWall(side,kind,side)
+  const base=opening?opening.id+' · '+wallTitles[side]:wallTitles[side]
+  const first=target.querySelector('input')
+  first.value=base
+  let num=2
+  while(wallRows().some(r=>r!==target&&vals(r)[0]===first.value))first.value=base+' '+num++
+  target.dataset.oid=opening?.id||''
+  target.dataset.outer=selector.selectedIndex?'1':'0'
+  target.dataset.pos=String(f);target.dataset.placed='1'
   chosenWall=wallRows().indexOf(target)
-  if(f!=null)placeTC(chosenWall,side,f)
+  
   target.querySelector('input[type=number]').value=Number(total.toPrecision(12))
   dialog.close();calc()
  }
- document.body.append(dialog);preview();dialog.showModal();field.focus();field.select()
+ document.body.append(dialog);preview();dialog.showModal();dialog.scrollIntoView({block:"center"});field.focus();field.select()
 }
 function sketchPanel(){
  const box=document.createElement('div');box.className='tcSketch'
- const data=sketchData(),rail=document.createElement('div')
+ const rail=document.createElement('div')
  rail.className='tcRail';box.append(rail)
- const sides=[[90,56,330,56],[330,56,330,252],[90,252,330,252],[90,56,90,252],[45,73,375,73],[45,235,375,235]]
+ const sides=rayEdges
  for(const [idx,title] of ['Vista aérea','Vista lateral'].entries()){
   const fig=document.createElement('div'),h=document.createElement('h3'),canvas=document.createElement('canvas')
   h.textContent=title;canvas.width=840;canvas.height=616
   const ctx=canvas.getContext('2d');ctx.scale(2,2)
   fig.append(h,canvas);box.append(fig)
-  let hits,armed=''
-  function paint(){
-   hits=sketchDraw(ctx,data,idx,chosenWall)
-   ctx.save();ctx.strokeStyle='#628991';ctx.setLineDash([4,4])
-   if(idx){ctx.beginPath();ctx.moveTo(45,51);ctx.lineTo(375,51);ctx.moveTo(45,257);ctx.lineTo(375,257);ctx.stroke()}
-   else ctx.strokeRect(68,34,284,240)
-   ctx.restore()
-  }
+  let armed=''
+  function paint(){drawRays(ctx,idx)}
   paint()
   function point(e){
    const b=canvas.getBoundingClientRect()
@@ -1661,8 +1750,8 @@ function sketchPanel(){
    if(e.button!==0)return
    e.preventDefault()
    const el=e.currentTarget,[a,b]=point(e),center=Math.hypot(a-210,b-154)<24
-   const hit=(x,y)=>hits.filter(([u,v])=>Math.hypot(x-u,y-v)<17).sort(([u,v],[p,q])=>Math.hypot(x-u,y-v)-Math.hypot(x-p,y-q))[0]
-   const initial=hit(a,b),moving=!kind&&!center&&data[initial?.[2]]?.kind
+   const near=nearest(a,b)
+   const moving=!idx&&!kind&&!center&&near.d<14&&openingsNow().find(o=>o.side===near.i&&Math.abs(o.pos-near.f)<.06)
    el.setPointerCapture(e.pointerId)
    el.onpointermove=ev=>{
     const [x,y]=point(ev);paint()
@@ -1681,15 +1770,12 @@ function sketchPanel(){
     const add=kind||armed;armed='';h.textContent=title
     if(x<0||x>420||y<0||y>308)return
     if(add||moving&&drag){
-     if(d<=36)measurePlan(i,add?-1:initial[2],add,f,false)
+     if(d<=36)placeOpening(add,moving,i,f)
      return
     }
-    const label=hit(x,y)
-    if(d>36&&!label||!center&&drag)return
-    const side=label?.[3]??i
-    const opening=hits.find(([u,v,k,s])=>s===side&&data[k]?.kind&&Math.abs(side%2?y-v:x-u)<12)
-    const j=(d<=36?opening?.[2]:undefined)??label?.[2]??data.findIndex(r=>!r.kind&&r.side===side)
-    measurePlan(side,j,'',null,outer&&d<=36&&side===i)
+    if(!center||!drag||d>34||(!outer&&d>13))return
+    const opening=!idx&&openingsNow().find(o=>o.side===i&&Math.abs(o.pos-f)<.06)
+    measurePlan(i,opening||null,opening?opening.pos:Math.max(.01,Math.min(.99,f)),outer)
    }
   }
   canvas.onpointerdown=e=>start(e)
@@ -1700,12 +1786,17 @@ function sketchPanel(){
     btn.onclick=e=>{if(!e.detail){armed=kind;h.textContent='Selecciona la pared para la '+kind.toLowerCase()}}
     rail.append(btn)
    }
-   data.forEach((r,j)=>{
-    if(!r.kind)return
-    const btn=document.createElement('button');btn.type='button'
-    btn.textContent=(r.kind==='Puerta'?'P':'V')+(j+1)+' · '+r.name+' · '+wallTitles[r.side]+' · '+r.d
-    btn.onclick=()=>measurePlan(r.side,j,'',null,false);fig.append(btn)
-   })
+   for(const o of openingsNow()){
+    const label=document.createElement('div')
+    const matches=wallRows().filter(r=>r.dataset.oid===o.id)
+    label.textContent=o.id+' · '+o.kind+' · '+wallTitles[o.side]+' · '+(matches.map(wallDistance).join(' / ')||'Sin medir')
+    if(!matches.length){
+     const del=document.createElement('button');del.type='button';del.textContent='Quitar '+o.id
+     del.onclick=()=>{openingsNow().splice(openingsNow().indexOf(o),1);calc()}
+     label.append(del)
+    }
+    fig.append(label)
+   }
   }
  }
  return box
@@ -1725,7 +1816,7 @@ function refreshWalls(){
  if(!batch)return
  const rows=wallRows()
  if(!rows[chosenWall])chosenWall=0
- rows.forEach((r,i)=>r.hidden=edit&&i!==chosenWall)
+ rows.forEach((r,i)=>r.hidden=edit)
  panel.replaceChildren()
  const p=document.createElement('p')
  if(edit&&document.body.classList.contains('calculated')){
@@ -1736,8 +1827,8 @@ function refreshWalls(){
  p.textContent=edit?'Arrastra el puntero desde el isocentro hasta la pared, puerta, ventana, techo o piso. Suelta sobre la línea continua para ingresar la distancia total o sobre la punteada para aplicar la referencia de ocupación.':'Ingresa la distancia desde el isocentro hasta el punto ocupado, en metros. No se suma ningún retiro.'
  panel.append(p)
  if(edit){
-  const hint=document.createElement('small');hint.textContent='Arrastra puertas y ventanas a cualquier pared antes de calcular. También puedes pulsar directamente sobre una barrera.'
-  panel.append(hint,sketchPanel())
+  const hint=document.createElement('small');hint.textContent='Arrastra puertas y ventanas a cualquier pared antes de calcular. Traza una línea por cada punto ocupado.'
+  panel.append(hint,sketchPanel());rayFields(panel);return
  }
  const controls=document.createElement('div');controls.className='wallControls'
  function action(title,fn){const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=fn;controls.append(b)}
@@ -1773,7 +1864,7 @@ function lotCards(rows,mm){
  if(!mapMode)addText(card,'small','Estimación sin fuga del tubo')
  for(const [label,v] of extraTC)if(v[j]!==undefined&&v[j]!=='Sin datos')pair(label,v[j]+(typeof v[j]==='number'?' mm':''))
  pair('Kerma semanal',Number(K.toPrecision(6))+' mGy/sem');pair('Transmisión B',Number(B.toPrecision(6)))
- if(x)pair('Barrera existente',ratio>1?'Supera P':'Dentro del objetivo')
+ if(x)pair('Barrera existente',x+' mm de '+(i?'concreto':'plomo')+(ratio>1?' · No cumple P':' · Cumple P'))
  const details=document.createElement('details');addText(details,'summary','Ver procedimiento');const div=document.createElement('div');explainTC(j,div);details.append(div);card.append(details)
  })
 }
@@ -1906,7 +1997,13 @@ document.oninput=e=>{
  puntos.querySelector('.readings input').value=1.5
  }else load()
  }
- if(groupOpen){
+ if(inPlan){
+  const key=+mapMode
+  if(!puntos.firstElementChild?.dataset.outer){
+   if(puntos.children.length)individualRows[key]=wallRows()
+   puntos.replaceChildren(...rayBanks[key])
+  }
+ }else if(groupOpen){
   const key=+mapMode
   if(!puntos.firstElementChild?.dataset.side){
     individualRows[key]=wallRows();puntos.replaceChildren(...(groupRows[key]||[]))
@@ -1950,6 +2047,7 @@ sendPy.onclick=()=>{
 document.addEventListener('input',()=>sent.textContent='Cambios locales. Envíe el cálculo para actualizar Python.')
 
 function explainErrorTC(){
+ if(diagramMode()&&!puntos.children.length)return 'Traza una línea desde el isocentro para medir el primer punto.'
  function issue(el,msg){
    if(el){
     if(diagramMode()&&puntos.contains(el)){chosenWall=wallRows().indexOf(el.closest('article'));refreshWalls()}
