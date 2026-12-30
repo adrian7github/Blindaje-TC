@@ -111,7 +111,8 @@ if revision:
                     abs_tol=1e-9 if idx in (3, 4) else 1e-14,
                 ):
                     return False
-            return row["supera"] == (ref[7] > 1)
+            estado = None if not ref[9] or (ref[9] > (300 if ref[8] else 3) and ref[7] > 1) else ref[7] > 1
+            return row["supera"] == estado
 
         ref = enviado["reference"]
         if len(filas) == len(ref) and all(matches(a, b) for a, b in zip(filas, ref)):
@@ -128,7 +129,7 @@ if revision:
         )
     a, b, c = st.columns(3)
     a.metric("Puntos", len(filas))
-    b.metric("Superan P", sum(f["supera"] for f in filas))
+    b.metric("Superan P", sum(f["supera"] is True for f in filas))
     c.metric("Carga relativa", f"{factor} %")
 
     def mostrar(n):
@@ -145,8 +146,8 @@ if revision:
             "Pb (mm)": mostrar(f["Pb"]),
             "Concreto (mm)": mostrar(f["concreto"]),
             "Existente": f"{f['mm']} mm · {f['existente']}",
-            "K ponderado": f["residual"],
-            "Evaluación": "Supera P" if f["supera"] else "Dentro de P",
+            "K ponderado (mGy/sem)": ("≤ " if f["cota"] else "") + mostrar(f["residual"]) if f["mm"] else "—",
+            "Evaluación": f["estado"],
         }
         for f in filas
     ]
