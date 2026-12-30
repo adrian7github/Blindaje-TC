@@ -11,7 +11,7 @@ def comparar(proyecto, escala=1.0):
     curvas = CURVAS[int(proyecto['kv'])]
     salida = []
     for r in puntos:
-        for nombre, h, c in [('NCRP 147', .09, .36), ('BIR · 0,30', .14, .30), ('BIR · 0,36', .14, .36)]:
+        for nombre, h, c in [('NCRP 147', .09, .36), ('BIR — 0,30', .14, .30), ('BIR — 0,36', .14, .36)]:
             k = positivo((dosis['Cabeza']*h + dosis['Cuerpo']*c)*escala/1000/r['d']**2)
             b = min(1., r['P']/(r['T']*k))
             salida.append(dict(punto=r['punto'],escenario=nombre,K=k,B=b,
