@@ -1583,7 +1583,9 @@ function endpoint(i,f,ext){
  const [x,y,u,v]=rayEdges[i],k=ext?22:0
  return [x+(u-x)*f+k*[0,1,0,-1,0,0][i],y+(v-y)*f+k*[-1,0,1,0,-1,1][i]]
 }
+const rayLabelsTC=new WeakMap()
 function drawRays(ctx,vertical,results=false,highlight=-1){
+ const labels=[];if(!results)rayLabelsTC.set(ctx.canvas,labels)
  const rows=wallRows(),reserved=[[210,154,19],[210,173,31]],tags=[]
  ctx.save();ctx.fillStyle='#f3f8f8';ctx.fillRect(0,0,420,308)
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineCap='round'
@@ -1627,7 +1629,7 @@ function drawRays(ctx,vertical,results=false,highlight=-1){
    for(const k of [.62,.81,.43,.91,.31,.71,.52]){
     const a=210+(x-210)*k,b=154+(y-154)*k,w=Math.min(42,t.length*size*.28+5)
     if(reserved.some(([u,v,h])=>Math.abs(a-u)<w+h&&Math.abs(b-v)<17))continue
-    reserved.push([a,b,w]);ctx.fillStyle='white';ctx.fillRect(a-w,b-8,2*w,16)
+    labels.push({a,b,w,j});reserved.push([a,b,w]);ctx.fillStyle='white';ctx.fillRect(a-w,b-8,2*w,16)
     label(a,b,t,j===highlight?'#bf540f':c,size,w*2-3);found=true;break
    }
    if(found)break
@@ -1674,7 +1676,7 @@ function rayFields(panel){
     if(src===p)ecPoint(r).querySelector('select').value='Pendiente'
    }
   })
-  line.lastChild.onclick=()=>{r.remove();calc()}
+  line.lastChild.textContent='Eliminar línea';line.lastChild.onclick=()=>{r.remove();calc()}
   const mark=idx=>{
    const v=+r.dataset.side>=4,canvas=panel.querySelectorAll('canvas')[+v]
    if(canvas)drawRays(canvas.getContext('2d'),v,false,idx)
@@ -1745,7 +1747,30 @@ function sketchPanel(){
   const ctx=canvas.getContext('2d');ctx.scale(2,2)
   fig.append(h,canvas);box.append(fig)
   let armed=''
-  function paint(){drawRays(ctx,idx)}
+  const remove=document.createElement('button')
+  remove.type='button';remove.hidden=true;remove.style.color='#9c3119'
+  canvas.after(remove)
+  function paint(){remove.hidden=true;drawRays(ctx,idx)}
+  function selectTrace(x,y){
+   const rows=wallRows()
+   const label=rayLabelsTC.get(canvas)?.find(t=>Math.abs(t.a-x)<=t.w&&Math.abs(t.b-y)<=8)
+   let best=10,j=label?.j??-1
+   if(!label)rows.forEach((r,k)=>{
+    const i=+r.dataset.side
+    if((i>=4)!==!!idx)return
+    const [a,b]=endpoint(i,+r.dataset.pos||.5,r.dataset.outer==='1')
+    const dx=a-210,dy=b-154
+    const t=Math.min(1,Math.max(0,((x-210)*dx+(y-154)*dy)/(dx*dx+dy*dy)))
+    const dist=Math.hypot(x-210-t*dx,y-154-t*dy)
+    if(dist<best){best=dist;j=k}
+   })
+   if(j<0)return
+   const row=rows[j]
+   drawRays(ctx,idx,false,j)
+   remove.textContent='Eliminar línea · '+(j+1)+'. '+vals(row)[0]+' · '+wallDistance(row)+(roomTC(row)?' · '+roomTC(row):'')
+   remove.hidden=false
+   remove.onclick=()=>{row.remove();calc()}
+  }
   paint()
   function point(e){
    const b=canvas.getBoundingClientRect()
@@ -1785,6 +1810,7 @@ function sketchPanel(){
      if(d<=36)placeOpening(add,moving,i,f)
      return
     }
+    if(!drag&&!center){selectTrace(x,y);return}
     if(!center||!drag||d>34||(!outer&&d>13))return
     const opening=!idx&&openingsNow().find(o=>o.side===i&&Math.abs(o.pos-f)<.06)
     measurePlan(i,opening||null,opening?opening.pos:Math.max(.01,Math.min(.99,f)),outer)
@@ -1839,7 +1865,7 @@ function refreshWalls(){
  p.textContent=edit?'Arrastra el puntero desde el isocentro hasta la pared, puerta, ventana, techo o piso. Suelta sobre la línea continua para ingresar la distancia total o sobre la punteada para aplicar la referencia de ocupación.':'Ingresa la distancia desde el isocentro hasta el punto ocupado, en metros. No se suma ningún retiro.'
  panel.append(p)
  if(edit){
-  const hint=document.createElement('small');hint.textContent='Arrastra puertas y ventanas a cualquier pared antes de calcular. Traza una línea por cada punto ocupado.'
+  const hint=document.createElement('small');hint.textContent='Arrastra puertas y ventanas a cualquier pared antes de calcular. Para borrar una línea, pulsa sobre ella o su distancia y elige «Eliminar línea».'
   panel.append(hint,sketchPanel());rayFields(panel);return
  }
  const controls=document.createElement('div');controls.className='wallControls'
