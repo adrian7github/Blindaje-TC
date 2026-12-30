@@ -100,7 +100,7 @@ article>div:last-child{font-size:14px;color:#156862;margin:6px 4px 0}
  <div id=seriesStats><div>Método<span></span></div><div>Tensión<span></span></div><div>Puntos evaluados<span></span></div><div>Superan el objetivo<span></span></div></div>
 <nav><a href="#project">Proyecto</a><a href="#workload">Carga</a><a id=navPlan href="#plan">Plano</a><a href="#barriers">Barreras</a><a href="#reviewTC">Resultados</a><a href="#design">Espesores</a><a href="#demand">Demanda</a><a href="#materials">Biblioteca</a><a href="#mortar">Mortero</a><a href="#brick">Ladrillo</a><a href="#ecuador">Ecuador</a><a href="#documento">Memoria</a></nav>
 <aside>Ejercicio de cálculo. Sin validación para obra o licenciamiento. Las cargas iniciales de CTDI y DLP proceden de NCRP 147. El mapa usa datos ficticios, sin relación con el hospital.</aside>
-<section id=project><h2>Proyecto</h2><p id=lessonStatus hidden></p><button onclick="saveProject()">Guardar proyecto JSON</button> <button onclick="importFile.click()">Abrir proyecto</button><input id=importFile type=file accept=".json" hidden><p id=msg>Guarde antes de cerrar. Se incluyen las lecturas del mapa y se omite la imagen de referencia.</p><details><summary>Auditoría matemática</summary><p id=auditBox></p><button onclick="audit()">Repetir pruebas</button></details></section><section id=workload><h2>1. Carga semanal</h2>
+<section id=project><h2>Proyecto</h2><p id=lessonStatus hidden></p><button onclick="saveProject()">Guardar proyecto</button> <button onclick="importFile.click()">Continuar proyecto</button><input id=importFile type=file accept=".json" hidden><p id=msg>Guarde antes de cerrar. Se incluyen las lecturas del mapa y se omite la imagen de referencia.</p><details><summary>Auditoría matemática</summary><p id=auditBox></p><button onclick="audit()">Repetir pruebas</button></details></section><section id=workload><h2>1. Carga semanal</h2>
 <div id=mapguide hidden>
 <aside>Ejemplo ficticio. Use solo mapas de kerma en aire sin blindaje, en µGy por rotación. No introduzca µSv, tasas ni valores por examen. Compruebe modelo, fantoma, filtro, plano, orientación y colimación total idénticos. Se admite ajuste lineal por mAs solo si está justificado para ese equipo.</aside>
 <p>La imagen sirve de guía visual. Introduce cada lectura a mano. Si cambias de ubicación, actualiza el valor. La distancia ya está considerada en el mapa.</p>
@@ -379,6 +379,17 @@ body.drawLayout #puntos article>label{max-width:620px}
 .openingTools input{width:100%;min-width:0;accent-color:#00695f}
 #batchTC .tcSketch canvas{touch-action:pan-y}
 @media(max-width:670px){.openingTools{grid-template-columns:1fr}}
+}@media screen{
+.openingLegend{display:grid;gap:6px;margin-top:8px}
+#batchTC .openingLegend button{display:grid;width:100%;min-width:0;grid-template-columns:40px minmax(0,1fr);align-items:center;gap:3px 9px;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:9px 10px;border-radius:9px;border:1px solid #dbe4e6;background:#fff;color:#18344b;font-size:14px;line-height:1.35}
+#batchTC .openingLegend b{grid-row:1/3;border-radius:6px;text-align:center;background:#f1eafa;color:#70419a;padding:6px 0}
+#batchTC .openingLegend button[data-type="Ventana"] b{color:#16668e;background:#e2f3fc}
+#batchTC .openingLegend button[aria-pressed="true"]{border-color:#bd672c;background:#fffaf5}
+#batchTC .openingLegend button[aria-pressed="true"] b{background:#ae4800;color:white}
+#batchTC .openingLegend span:last-child{color:#00695f;font-weight:600}
+#project>details,#project h2{display:none!important}
+#project{margin:8px 0;padding:4px}
+#project button{padding:8px 12px;box-shadow:none}
 }</style><script>
 const curves={120:[[2.246,5.73,.547],[.0383,.0142,.658]],140:[[2.009,3.99,.342],[.0336,.0122,.519]]}
 let ct=true,mapMode=false,sets=[null,null,null],points=[null,null],seq=0
@@ -769,10 +780,34 @@ function snapshot(){rememberDemand()
  return {format:'TC09',academicBasement:lessonMode,rotation:+rotTC.value,referenceAngle:+refAngleTC.value,libraryTC,mortarData:vals(mortar),brickData:vals(brick),ecuador:{data:vals(ecData),points:b.map(group=>group&&group.map(r=>vals(ecPoint(r))))},design:[designOn.checked,...vals(specs)],scenarios:scenarios.map(r=>[...r]),active,selected,kv:kv.value,geom:vals(geom),meta:vals(metaFields),series:a.map(arr=>arr&&arr.map(vals)),sites:b.map(arr=>arr&&arr.map(r=>[r.dataset.wall??null,vals(r)]))}
 }
 function saveProject(){
- let json=JSON.stringify(snapshot())
+ const projectTC=snapshot()
+ projectTC.layout={mode:groupMode()?(diagramMode()?'diagram':'batch'):'single',rows:projectTC.sites.map((list,key)=>{
+  const group=key===+mapMode?wallRows():points[key]
+  return list&&group.map(r=>({kind:r.dataset.kind||'',side:+r.dataset.side||0,room:roomTC(r),pos:+r.dataset.pos||null,placed:!!r.dataset.placed}))
+ })}
+ let json=JSON.stringify(projectTC)
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download='Proyecto-TC.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
+function readLayoutTC(p){
+ if(!p.layout)return null
+ const layout=p.layout
+ if(!['single','batch','diagram'].includes(layout.mode)||!Array.isArray(layout.rows)||layout.rows.length!==2)throw Error()
+ layout.rows.forEach((list,key)=>{
+  if(!list){if(p.sites[key])throw Error();return}
+  if(!Array.isArray(list)||list.length!==p.sites[key].length)throw Error()
+  const seen=new Set()
+  list.forEach((o,j)=>{
+   if(!o||!['','Puerta','Ventana'].includes(o.kind)||!Number.isInteger(o.side)||o.side<0||o.side>(o.kind?3:5)||typeof o.room!=='string'||o.room.length>60||p.sites[key][j][0]!==null)throw Error()
+   if(o.kind){if(!Number.isFinite(o.pos)||o.pos<=0||o.pos>=1)throw Error()}
+   else{if(seen.has(o.side))throw Error();seen.add(o.side)}
+  })
+  if(list.length>1&&![0,1,2,3].every(i=>seen.has(i)))throw Error()
+ })
+ if((layout.mode!=='single')!==(layout.rows[+(p.active===2)].length>1))throw Error()
+ return layout
+}
 function restore(p){
+ const layout=readLayoutTC(p)
  ecList.querySelectorAll('input').forEach(c=>c.checked=false)
  function check(ok){if(!ok)throw Error('Formato incompatible')}
  function fill(row,v){
@@ -804,12 +839,18 @@ function restore(p){
  mapMode=i===1;ct=!mapMode
  let locations=p.sites[i],seen=new Set()
  check(locations===null||Array.isArray(locations))
- newPts.push(locations&&locations.map(([wall,v])=>{
+ newPts.push(locations&&locations.map(([wall,v],j)=>{
  let row=add(false,'','','','',false,'','','',true)
  if(mapMode)for(let s of newSets[2]){
  let label=document.createElement('label');label.dataset.key=s.id;label.innerHTML='<span></span><input type=number step=any>';row.querySelector('.readings').append(label)
  }
  fill(row,v);row.syncExisting()
+ if(layout&&locations.length>1){
+  const o=layout.rows[i][j]
+  decorateWallTC(row,o.side,o.kind,o.kind?o.side:undefined,v[0])
+  row.dataset.room=o.room;row.querySelector('textarea').value=o.room
+  if(o.kind){row.dataset.pos=String(o.pos);if(o.placed)row.dataset.placed='1'}
+ }
  if(wall!==null){
  check(!mapMode&&typeof wall==='string'&&/^[0-7]$/.test(wall)&&!seen.has(wall));seen.add(wall)
  row.dataset.wall=wall;row.querySelectorAll('input')[1].readOnly=true
@@ -833,12 +874,15 @@ function restore(p){
  active=p.active;route.selectedIndex=active;ct=active===0;mapMode=active===2
  protocolos.replaceChildren(...sets[active]);puntos.replaceChildren(...points[+mapMode])
  guide.hidden=!ct;dlp.hidden=ct;normal.hidden=mapMode;mapguide.hidden=!mapMode
+ groupRows=[null,null];individualRows=[null,null];chosenWall=0
+ groupOpen=!!layout&&layout.mode!=='single'
+ modes.querySelector('[value="'+(layout?.mode||'single')+'"]').checked=true
  lessonMode=p.academicBasement===true;upload.value='';upload.onchange();calc()
 }
 importFile.onchange=async()=>{
  let file=importFile.files[0];if(!file)return
- try{let p=JSON.parse(await file.text());if(confirm('¿Sustituir los datos de esta sesión por el proyecto seleccionado?')){restore(p);msg.textContent='Proyecto recuperado. Revise los resultados y vuelva a adjuntar la imagen del mapa si corresponde.'}}
- catch{msg.textContent='No se pudo abrir el archivo. Verifique que sea un proyecto JSON de la versión 0.7, 0.8 o 0.9.'}
+ try{let p=JSON.parse(await file.text());if(confirm('¿Sustituir los datos de esta sesión por el proyecto seleccionado?')){restore(p);msg.textContent='Proyecto abierto. Revisa las distancias y pulsa Calcular. Si usas un mapa, vuelve a adjuntar su imagen.'}}
+ catch{msg.textContent='No se pudo abrir el proyecto. Selecciona el archivo JSON guardado en CALC-TC.'}
  finally{importFile.value=''}
 }
 audit()
@@ -1135,7 +1179,7 @@ function exportTC(kind){
  if(groupMode()&&kind!=='txt'){
  add('Croquis de la sala sin escala','page')
  add('Vista aérea y vista lateral. Las medidas corresponden a los puntos ocupados.','drawing')
- diagramDataTC().forEach((r,j)=>add((j+1)+'. '+r.name+(r.name===wallTitles[r.side]?'':' — '+(r.kind?'en ':'')+wallTitles[r.side])+(r.room?' ('+r.room+')':'')+', '+r.d+'. Pb: '+r.pb+'. Concreto: '+r.con+'.'))
+ diagramDataTC().sort((a,b)=>Number(!!b.kind)-Number(!!a.kind)).forEach(r=>add((r.kind?(r.kind==='Puerta'?'P':'V'):'')+(r.j+1)+'. '+r.name+(r.name===wallTitles[r.side]?'':' — '+(r.kind?'en ':'')+wallTitles[r.side])+(r.room?' ('+r.room+')':'')+', '+r.d+'. Pb: '+r.pb+'. Concreto: '+r.con+'.'))
  }
  add('Carga de trabajo semanal','h')
  const labels=mapMode?['Mapa','Rotaciones/sem','mAs de referencia','mAs clínicos','kVp']:ct?['Adquisición','Fantoma','Adquisiciones/sem','Longitud (cm)','Pitch','mAs/rotación','nCTDI100 (mGy/mAs)']:['Examen','Fantoma','Exámenes/sem','DLP (mGy·cm)']
@@ -1310,6 +1354,11 @@ function makeWall(i,kind,side){
    best=spots[j]-spots[j-1];row.dataset.pos=String((spots[j]+spots[j-1])/2)
   }
  }
+ decorateWallTC(row,i,kind,side,name)
+ puntos.append(row)
+ return row
+}
+function decorateWallTC(row,i,kind,side,name){
  row.dataset.side=String(side??i);row.dataset.kind=kind||''
  const label=document.createElement('strong');label.className='sideTitle'
  label.textContent=kind?name:wallTitles[i]
@@ -1323,8 +1372,6 @@ function makeWall(i,kind,side){
  const remove=row.querySelector(':scope > button')
  if(!kind&&i<4)remove.hidden=true
  else remove.onclick=()=>{row.remove();chosenWall=side??0;calc()}
- puntos.append(row)
- return row
 }
 function initWalls(){
  for(let i=0;i<4;i++)makeWall(i)
@@ -1429,6 +1476,27 @@ function resultSketchTC(){
   const [x,y,u,v]=edgesTC[data[hit.j].side]
   puntos.children[hit.j].dataset.pos=String(u===x?(hit.y-y)/(v-y):(hit.x-x)/(u-x))
  }
+ const legend=document.createElement('div');legend.className='openingLegend'
+ const buttons=new Map()
+ for(const o of openings){
+  const button=document.createElement('button');button.type='button'
+  const code=document.createElement('b'),description=document.createElement('span'),values=document.createElement('span')
+  code.textContent=(o.kind==='Puerta'?'P':'V')+(o.j+1)
+  values.textContent='Pb '+o.pb+'  ·  Concreto '+o.con
+  button.append(code,description,values)
+  button.onclick=()=>sync(o.j)
+  button.dataset.type=o.kind
+  buttons.set(o.j,{button,description})
+  legend.append(button)
+ }
+ views.firstElementChild.append(legend)
+ function updateLegend(){
+  for(const [j,{button,description}] of buttons){
+   const d=data[j],side=+puntos.children[j].dataset.side
+   button.setAttribute('aria-pressed',String(current===j))
+   description.textContent=d.name+(d.room?' · '+d.room:'')+' · '+wallTitles[side]+' · '+d.d
+  }
+ }
  const tools=document.createElement('div');tools.className='openingTools'
  tools.innerHTML='<p>Arrastra una puerta (P) o ventana (V) a cualquier pared. Solo cambia el croquis. Para modificar el cálculo, edita la distancia y vuelve a calcular.</p><label>Abertura<select></select></label><label>Pared<select></select></label><label>Posición<input type="range" min="7.5" max="92.5" step="0.5"></label>'
  const [pick,wall]=tools.querySelectorAll('select'),slider=tools.querySelector('input')
@@ -1436,7 +1504,7 @@ function resultSketchTC(){
  wallTitles.slice(0,4).forEach((n,k)=>wall.add(new Option(n,k)))
  function sync(j){
   current=j;pick.value=String(j);const r=puntos.children[j]
-  wall.value=r.dataset.side;slider.value=100*+r.dataset.pos;paint()
+  wall.value=r.dataset.side;slider.value=100*+r.dataset.pos;updateLegend();paint()
  }
  function move(side,f){placeTC(+pick.value,side,f);sync(+pick.value)}
  tools.oninput=e=>{e.stopPropagation();if(e.target===pick)sync(+pick.value);else move(+wall.value,+slider.value/100)}
@@ -1833,8 +1901,8 @@ function simpleView(){
  desk.id='tcDesk';left.id='tcResults';right.id='tcInputs';intro.id='tcIntro'
  workload.before(desk);desk.append(left,right)
  project.querySelector('h2').textContent='Guardar o recuperar datos'
- project.querySelector('#msg').textContent='Guarda los datos en un archivo JSON. Para continuar, abre ese archivo en CALC-TC. La imagen del mapa se carga por separado.'
- fileBox.querySelector('summary').textContent='Guardar o retomar un cálculo'
+ project.querySelector('#msg').textContent='Guarda el cálculo actual en tu equipo. Para continuar, abre el archivo y pulsa Calcular. Si usas un mapa, vuelve a adjuntar su imagen.'
+ fileBox.querySelector('summary').textContent='Guardar o continuar proyecto'
  const workloadText=document.createElement('p')
  workloadText.id='workloadText';protocolos.before(workloadText)
  const methodText=document.createElement('p')
@@ -1844,7 +1912,7 @@ function simpleView(){
   if(span)span.classList.add('zoneChoice')
  }}
  intro.hidden=true
- left.append(intro,reviewTC,toolsBox,more);extra.after(fileBox);fileBox.hidden=true;extra.hidden=true
+ left.append(intro,reviewTC,toolsBox,more);extra.after(fileBox);fileBox.hidden=false;extra.hidden=true
  right.append(workload,geo,barriers,run,msg);puntos.insertAdjacentHTML('beforebegin','<div id=roomEntry hidden></div>')
  const dlpFields=document.createElement('div')
  compared.before(dlpFields)
@@ -1879,7 +1947,7 @@ function simpleView(){
    geo.hidden=true
    if(!batch)geo.open=false
    puntos.nextElementSibling.hidden=true
-   workloadText.textContent=lessonMode?'Caso académico con supuestos sin verificar.':'Valores iniciales de ejemplo. Sustitúyelos por los de tu sala.'
+   workloadText.hidden=!lessonMode;workloadText.textContent=lessonMode?'Caso académico con supuestos sin verificar.':''
 
    syncDLP();moveZone()
    run.textContent='Calcular'
