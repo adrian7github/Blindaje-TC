@@ -390,7 +390,17 @@ body.drawLayout #puntos article>label{max-width:620px}
 #project>details,#project h2{display:none!important}
 #project{margin:8px 0;padding:4px}
 #project button{padding:8px 12px;box-shadow:none}
-}</style><script>
+}</style><style>
+#roomEntry .tcSketch{grid-template-columns:105px repeat(2,minmax(0,1fr));margin:16px 0}
+#roomEntry .tcRail{display:flex;flex-direction:column;gap:8px;padding-top:34px}
+#roomEntry .tcRail button,#roomEntry canvas{touch-action:none;cursor:grab;user-select:none}
+#roomEntry .tcSketch button{width:100%;margin-top:4px}
+.tcMeasure{width:min(380px,88vw);border:0;border-radius:14px;padding:22px;color:#163747}
+.tcMeasure::backdrop{background:#102f414d}
+.tcMeasure label,.tcMeasure select,.tcMeasure input{display:block;width:100%;margin:8px 0}
+.tcMeasure button[type=submit]{background:#00695f;color:white}
+@media(max-width:850px){#roomEntry .tcSketch{grid-template-columns:1fr}#roomEntry .tcRail{flex-direction:row;padding:0}}
+</style><script>
 const curves={120:[[2.246,5.73,.547],[.0383,.0142,.658]],140:[[2.009,3.99,.342],[.0336,.0122,.519]]}
 let ct=true,mapMode=false,sets=[null,null,null],points=[null,null],seq=0
 upload.onchange=()=>{if(preview.src)URL.revokeObjectURL(preview.src);preview.hidden=!upload.files.length;if(!preview.hidden)preview.src=URL.createObjectURL(upload.files[0])}
@@ -1336,6 +1346,7 @@ function explainTC(idx,target){
  line('p',x+' mm de '+(i?'concreto':'plomo')+' · B(x) = '+fmt(tr)+'. Kerma ponderado = '+fmt(K)+' × '+t+' × '+fmt(tr)+' = '+fmt(res)+' mGy/sem · '+fmt(100*ratio)+' % del objetivo P.')
  line('small','NCRP 147 · Sección 5.6 y figuras A.2 y A.3. Los cálculos usan valores sin redondear. Los porcentajes de aporte se redondean para su presentación.')
 }
+const cardinalTC=['Norte','Este','Sur','Oeste']
 const wallTitles=['Pared 1','Pared 2','Pared 3','Pared 4','Techo','Piso']
 const groupMode=()=>['batch','diagram'].includes(modes.querySelector(':checked').value)
 const diagramMode=()=>modes.querySelector(':checked').value==='diagram'
@@ -1375,6 +1386,18 @@ function decorateWallTC(row,i,kind,side,name){
 }
 function initWalls(){
  for(let i=0;i<4;i++)makeWall(i)
+}
+function syncNamesTC(){
+ const names=diagramMode()?cardinalTC:['Pared 1','Pared 2','Pared 3','Pared 4']
+ wallTitles.splice(0,4,...names)
+ if(!groupMode())return
+ wallRows().forEach((row,i)=>{
+  if(i<4&&!row.dataset.kind){
+   const field=row.querySelector('input')
+   if([cardinalTC[i],'Pared '+(i+1)].includes(field.value))field.value=names[i]
+   row.querySelector('.sideTitle').textContent=names[i]
+  }
+ })
 }
 function modeChanged(){
  const next=groupMode()
@@ -1497,6 +1520,11 @@ function resultSketchTC(){
    description.textContent=d.name+(d.room?' · '+d.room:'')+' · '+wallTitles[side]+' · '+d.d
   }
  }
+ if(diagramMode()){
+  updateLegend()
+  for(const {button} of buttons.values()){button.disabled=true;button.style.opacity=1}
+  return box
+ }
  const tools=document.createElement('div');tools.className='openingTools'
  tools.innerHTML='<p>Arrastra una puerta (P) o ventana (V) a cualquier pared. Solo cambia el croquis. Para modificar el cálculo, edita la distancia y vuelve a calcular.</p><label>Abertura<select></select></label><label>Pared<select></select></label><label>Posición<input type="range" min="7.5" max="92.5" step="0.5"></label>'
  const [pick,wall]=tools.querySelectorAll('select'),slider=tools.querySelector('input')
@@ -1529,7 +1557,7 @@ function resultSketchTC(){
 }
 
 function sketchData(){
- return wallRows().map(r=>({name:vals(r)[0],placed:!!r.dataset.placed,side:+r.dataset.side,kind:r.dataset.kind,d:wallDistance(r)}))
+ return wallRows().map(r=>({name:vals(r)[0],placed:!!r.dataset.placed||diagramMode(),side:+r.dataset.side,kind:r.dataset.kind,d:wallDistance(r)}))
 }
 function sketchDraw(ctx,data,vertical,active=-1){
  ctx.save()
@@ -1539,7 +1567,7 @@ function sketchDraw(ctx,data,vertical,active=-1){
  const label=(t,x,y,c='#17354a',size=14)=>{ctx.font='600 '+size+'px Arial';ctx.fillStyle=c;ctx.fillText(t,x,y,158)}
  const sides=[[90,56,330,56],[330,56,330,252],[330,252,90,252],[90,252,90,56],[45,73,375,73],[45,235,375,235]]
  ctx.fillStyle='white';ctx.fillRect(vertical?45:90,vertical?73:56,vertical?330:240,vertical?162:196)
- const coords=[[210,22],[373,144],[210,275],[47,144],[210,30],[210,265]]
+ const coords=[[210,10],[373,144],[210,280],[47,144],[210,21],[210,265]]
  let hits=[]
  for(let i of vertical?[4,5]:[0,1,2,3]){
  const [x,y,u,v]=sides[i], [a,b]=coords[i],j=data.findIndex(r=>r.side===i&&!r.kind)
@@ -1562,24 +1590,123 @@ function sketchDraw(ctx,data,vertical,active=-1){
  ctx.fillStyle='#00695f';ctx.beginPath();ctx.arc(210,154,7,0,Math.PI*2);ctx.fill()
  label('Isocentro',210,176,'#00695f',13);ctx.restore();return hits
 }
-function sketchPanel(edit){
+function measurePlan(side,j,kind,f,outer){
+ const row=wallRows()[j],below=side===5,above=side===4
+ const shift=below?-1.7:above?.5:.3
+ const dialog=document.createElement('dialog')
+ dialog.className='tcMeasure'
+ dialog.innerHTML='<form><h3></h3><label>Medición<select><option>Distancia total al punto ocupado</option><option></option></select></label><label><span></span><input type="number" required step="any" min="0"></label><p aria-live="polite"></p><button type="button">Cancelar</button> <button type="submit">Guardar distancia</button></form>'
+ const selector=dialog.querySelector('select'),field=dialog.querySelector('input'),out=dialog.querySelector('p')
+ dialog.querySelector('h3').textContent=(kind||row?.dataset.kind||'')+' · '+wallTitles[side]
+ if(!kind&&!row?.dataset.kind)dialog.querySelector('h3').textContent=wallTitles[side]
+ selector.options[1].text=below?'Piso inferior − 1,70 m':above?'Piso superior + 0,50 m':'Cara exterior + 0,30 m'
+ selector.selectedIndex=+outer
+ if(!outer&&row&&!kind&&f==null)field.value=vals(row)[1]
+ function preview(){
+  const ext=selector.selectedIndex
+  dialog.querySelector('span').textContent='Desde el isocentro hasta '+(!ext?'el punto ocupado':below?'el piso terminado inferior':above?'el piso terminado superior':'la cara exterior de la barrera')+' (m)'
+  const total=field.valueAsNumber+(ext?shift:0)
+  field.setCustomValidity(total<=0?'La distancia final debe ser positiva.':'')
+  out.textContent=total>0?'Distancia de cálculo · '+Number(total.toPrecision(12)).toString().replace('.',',')+' m':ext?(side<4?'Usa esta suma solo para una medición perpendicular.':'Mide en vertical entre el isocentro y el piso indicado.'):'Incluye la separación al ocupante una sola vez.'
+  return total
+ }
+ selector.onchange=()=>{field.value='';preview();field.focus()}
+ field.oninput=preview
+ dialog.oninput=e=>e.stopPropagation()
+ dialog.querySelector('button').onclick=()=>dialog.close()
+ dialog.onclose=()=>dialog.remove()
+ dialog.querySelector('form').onsubmit=e=>{
+  e.preventDefault()
+  const total=preview()
+  if(!(total>0&&Number.isFinite(total)))return
+  const target=kind?makeWall(-1,kind,side):row||makeWall(side)
+  chosenWall=wallRows().indexOf(target)
+  if(f!=null)placeTC(chosenWall,side,f)
+  target.querySelector('input[type=number]').value=Number(total.toPrecision(12))
+  dialog.close();calc()
+ }
+ document.body.append(dialog);preview();dialog.showModal();field.focus();field.select()
+}
+function sketchPanel(){
  const box=document.createElement('div');box.className='tcSketch'
- const data=sketchData()
+ const data=sketchData(),rail=document.createElement('div')
+ rail.className='tcRail';box.append(rail)
+ const sides=[[90,56,330,56],[330,56,330,252],[90,252,330,252],[90,56,90,252],[45,73,375,73],[45,235,375,235]]
  for(const [idx,title] of ['Vista aérea','Vista lateral'].entries()){
- const fig=document.createElement('div'),h=document.createElement('h3'),canvas=document.createElement('canvas')
- h.textContent=title;canvas.width=840;canvas.height=616
- const ctx=canvas.getContext('2d');ctx.scale(2,2)
- const hits=sketchDraw(ctx,data,idx,edit?chosenWall:-1)
- if(edit)canvas.onclick=e=>{
- const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*420/rect.width,y=(e.clientY-rect.top)*308/rect.height
- const hit=hits.filter(([a,b])=>Math.abs(x-a)<34&&Math.abs(y-b)<23).sort(([a,b],[u,v])=>Math.hypot(a-x,b-y)-Math.hypot(u-x,v-y))[0]
- if(hit)chooseWall(hit[2],hit[3])
- }
- fig.append(h,canvas);box.append(fig)
- }
- if(data.some(r=>r.kind&&r.placed)){
- const note=document.createElement('small');note.style.gridColumn='1/-1'
- note.textContent='P = puerta, V = ventana. El número identifica la barrera en la lista.';box.append(note)
+  const fig=document.createElement('div'),h=document.createElement('h3'),canvas=document.createElement('canvas')
+  h.textContent=title;canvas.width=840;canvas.height=616
+  const ctx=canvas.getContext('2d');ctx.scale(2,2)
+  fig.append(h,canvas);box.append(fig)
+  let hits,armed=''
+  function paint(){
+   hits=sketchDraw(ctx,data,idx,chosenWall)
+   ctx.save();ctx.strokeStyle='#628991';ctx.setLineDash([4,4])
+   if(idx){ctx.beginPath();ctx.moveTo(45,51);ctx.lineTo(375,51);ctx.moveTo(45,257);ctx.lineTo(375,257);ctx.stroke()}
+   else ctx.strokeRect(68,34,284,240)
+   ctx.restore()
+  }
+  paint()
+  function point(e){
+   const b=canvas.getBoundingClientRect()
+   return [(e.clientX-b.left)*420/b.width,(e.clientY-b.top)*308/b.height]
+  }
+  function nearest(x,y){
+   return (idx?[4,5]:[0,1,2,3]).map(i=>{
+    const [a,b,u,v]=sides[i],f=Math.max(0,Math.min(1,u===a?(y-b)/(v-b):(x-a)/(u-a)))
+    const dx=x-a-f*(u-a),dy=y-b-f*(v-b)
+    return {i,f,d:Math.hypot(dx,dy),outer:[-dy,dx,dy,-dx,-dy,dy][i]>12}
+   }).sort((a,b)=>a.d-b.d)[0]
+  }
+  function start(e,kind=''){
+   if(e.button!==0)return
+   e.preventDefault()
+   const el=e.currentTarget,[a,b]=point(e),center=Math.hypot(a-210,b-154)<24
+   const hit=(x,y)=>hits.filter(([u,v])=>Math.hypot(x-u,y-v)<17).sort(([u,v],[p,q])=>Math.hypot(x-u,y-v)-Math.hypot(x-p,y-q))[0]
+   const initial=hit(a,b),moving=!kind&&!center&&data[initial?.[2]]?.kind
+   el.setPointerCapture(e.pointerId)
+   el.onpointermove=ev=>{
+    const [x,y]=point(ev);paint()
+    ctx.save();ctx.strokeStyle='#b45109';ctx.lineWidth=3;ctx.beginPath()
+    if(center&&!kind)ctx.moveTo(210,154)
+    else ctx.moveTo(x-7,y)
+    ctx.lineTo(x,y);ctx.stroke();ctx.fillStyle='#b45109';ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();ctx.restore()
+   }
+   const clear=()=>{el.onpointermove=el.onpointerup=el.onpointercancel=null;paint()}
+   el.onpointercancel=clear
+   el.onpointerup=ev=>{
+    clear()
+    const [x,y]=point(ev),drag=Math.hypot(a-x,b-y)>5
+    if(kind&&!drag){armed=kind;h.textContent='Selecciona la pared para la '+kind.toLowerCase();return}
+    const {i,f,d,outer}=nearest(x,y)
+    const add=kind||armed;armed='';h.textContent=title
+    if(x<0||x>420||y<0||y>308)return
+    if(add||moving&&drag){
+     if(d<=36)measurePlan(i,add?-1:initial[2],add,f,false)
+     return
+    }
+    const label=hit(x,y)
+    if(d>36&&!label||!center&&drag)return
+    const side=label?.[3]??i
+    const opening=hits.find(([u,v,k,s])=>s===side&&data[k]?.kind&&Math.abs(side%2?y-v:x-u)<12)
+    const j=(d<=36?opening?.[2]:undefined)??label?.[2]??data.findIndex(r=>!r.kind&&r.side===side)
+    measurePlan(side,j,'',null,outer&&d<=36&&side===i)
+   }
+  }
+  canvas.onpointerdown=e=>start(e)
+  if(!idx){
+   for(const kind of ['Puerta','Ventana']){
+    const btn=document.createElement('button');btn.type='button';btn.textContent=kind
+    btn.onpointerdown=e=>start(e,kind)
+    btn.onclick=e=>{if(!e.detail){armed=kind;h.textContent='Selecciona la pared para la '+kind.toLowerCase()}}
+    rail.append(btn)
+   }
+   data.forEach((r,j)=>{
+    if(!r.kind)return
+    const btn=document.createElement('button');btn.type='button'
+    btn.textContent=(r.kind==='Puerta'?'P':'V')+(j+1)+' · '+r.name+' · '+wallTitles[r.side]+' · '+r.d
+    btn.onclick=()=>measurePlan(r.side,j,'',null,false);fig.append(btn)
+   })
+  }
  }
  return box
 }
@@ -1601,9 +1728,17 @@ function refreshWalls(){
  rows.forEach((r,i)=>r.hidden=edit&&i!==chosenWall)
  panel.replaceChildren()
  const p=document.createElement('p')
- p.textContent=(edit?'Selecciona una pared en el dibujo o en la lista. Las vistas son esquemáticas. ':'')+'Ingresa la distancia desde el isocentro hasta el punto ocupado, en metros. No se suma ningún retiro.'
+ if(edit&&document.body.classList.contains('calculated')){
+  const unlock=document.createElement('button');unlock.type='button';unlock.textContent='Editar plano'
+  unlock.onclick=()=>{window.resetFormTC();panel.scrollIntoView({block:'center'})}
+  panel.append(unlock);return
+ }
+ p.textContent=edit?'Arrastra el puntero desde el isocentro hasta la pared, puerta, ventana, techo o piso. Suelta sobre la línea continua para ingresar la distancia total o sobre la punteada para aplicar la referencia de ocupación.':'Ingresa la distancia desde el isocentro hasta el punto ocupado, en metros. No se suma ningún retiro.'
  panel.append(p)
- if(edit)panel.append(sketchPanel(true))
+ if(edit){
+  const hint=document.createElement('small');hint.textContent='Arrastra puertas y ventanas a cualquier pared antes de calcular. También puedes pulsar directamente sobre una barrera.'
+  panel.append(hint,sketchPanel())
+ }
  const controls=document.createElement('div');controls.className='wallControls'
  function action(title,fn){const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=fn;controls.append(b)}
 
@@ -1616,11 +1751,9 @@ function refreshWalls(){
  for(let i=4;i<=5;i++)if(!rows.some(r=>+r.dataset.side===i))action('+ '+wallTitles[i],()=>chooseWall(-1,i))
  const divider=document.createElement('div');divider.style.flexBasis='100%';controls.append(divider)
 
- for(const kind of ['Puerta','Ventana'])action('+ '+kind,()=>{makeWall(-1,kind,0);chosenWall=puntos.children.length-1;calc();puntos.lastElementChild.scrollIntoView({block:'nearest'})})
+ if(!edit)for(const kind of ['Puerta','Ventana'])action('+ '+kind,()=>{makeWall(-1,kind,0);chosenWall=puntos.children.length-1;calc();puntos.lastElementChild.scrollIntoView({block:'nearest'})})
  panel.append(controls)
- if(rows.some(r=>r.dataset.kind)){
- const info=document.createElement('small');info.textContent='Después de calcular, ubica las puertas y ventanas en el croquis de resultados.';panel.append(info)
- }
+
 }
 function lotCards(rows,mm){
  const addText=(parent,tag,str)=>{const e=document.createElement(tag);e.textContent=str;parent.append(e);return e}
@@ -1687,7 +1820,7 @@ for(const el of [modes,eqTC,pickTC])el.addEventListener('input',e=>{e.stopPropag
 onePrint.onclick=()=>{document.body.classList.add('singlePrint');window.print()}
 window.addEventListener('afterprint',()=>document.body.classList.remove('singlePrint'))
 function calc(){try{return calculateDataTC()}finally{if(window.resetFormTC)window.resetFormTC()}}
-function calculateDataTC(){displayTC();
+function calculateDataTC(){syncNamesTC();displayTC();
 let geoOK=drawPlan()
 warn.hidden=kv.value==="120"||(lessonMode&&ct)
  lessonStatus.textContent=lessonMode?lessonNote:''
