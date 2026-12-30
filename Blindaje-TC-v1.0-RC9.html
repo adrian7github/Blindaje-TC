@@ -440,9 +440,9 @@ if(!scan){
  skip.type='button';skip.textContent='Omitir comprobación'
  const update=()=>{
    const max=mat.selectedIndex?300:3
-   thick.min='0';thick.max=String(max)
+   thick.min='0';thick.removeAttribute('max')
    title.textContent='Comprobar blindaje existente (opcional)'+(+thick.value>0?' · '+thick.value+' mm de '+mat.value.toLowerCase():'')
-   note.textContent='Compara el kerma transmitido con el objetivo P. Intervalo para '+mat.value.toLowerCase()+': 0 a '+max+' mm. Con 0 se calcula solo el espesor requerido.'
+   note.textContent='Ingresa el espesor real en mm. Con 0 se calcula solo el espesor requerido.'
  }
  skip.onclick=()=>{thick.value='0';detail.open=false;thick.dispatchEvent(new Event('input',{bubbles:true}))}
  detail.append(title,mat.parentElement,thick.parentElement,note,skip)
@@ -591,9 +591,9 @@ function report(rows,K,C){
  rows.forEach(([n,D,B,pb,con,tr,res,ratio,i,x],j)=>{
  let row=pts[j],[,d,t,p]=val(row),wall=row.dataset.wall
  let substitution=mapMode?series.map(([,rot,ref,clin],l)=>row.querySelectorAll('.readings input')[l].value+' × '+rot+' × ('+clin+' / '+ref+') / 1000').join(' + '):fmt(K)+' / '+fmt(+d)+'²'
- html+='<div class="item"><b>'+esc(n)+(wall===undefined?' · Punto manual':namesPlan[wall]===n?'':' · '+namesPlan[wall])+'</b>'+(wall===undefined?'':'<br>'+formulasTC[wall])+'<br>K = '+esc(substitution)+' = '+fmt(D)+' mGy/sem<br>B = mín(1, '+p+' / ('+t+' × '+fmt(D)+')) = '+fmt(B)+C.map(([a,b,g],idx)=>'<br>'+(idx?'Concreto':'Pb')+' · ln[(B<sup>−'+g+'</sup> + '+b+'/'+a+') / (1 + '+b+'/'+a+')] / ('+a+' × '+g+')').join('')+'<br>Espesor total (mm) · Pb '+thick(pb,3)+' / Concreto '+thick(con,300)+(x?'<br>Existente · '+x+' mm de '+(i?'concreto':'plomo')+'. Kerma ponderado = '+fmt(D)+' × '+t+' × '+fmt(tr)+' = '+fmt(res)+' mGy/sem. '+(ratio>1?'Supera P.':'Dentro de P.')+sameExtra(i,x,pb,con):'<br>Blindaje existente sin evaluar.')+'</div>'
+ html+='<div class="item"><b>'+esc(n)+(wall===undefined?' · Punto manual':namesPlan[wall]===n?'':' · '+namesPlan[wall])+'</b>'+(wall===undefined?'':'<br>'+formulasTC[wall])+'<br>K = '+esc(substitution)+' = '+fmt(D)+' mGy/sem<br>B = mín(1, '+p+' / ('+t+' × '+fmt(D)+')) = '+fmt(B)+C.map(([a,b,g],idx)=>'<br>'+(idx?'Concreto':'Pb')+' · ln[(B<sup>−'+g+'</sup> + '+b+'/'+a+') / (1 + '+b+'/'+a+')] / ('+a+' × '+g+')').join('')+'<br>Espesor total (mm) · Pb '+thick(pb,3)+' / Concreto '+thick(con,300)+(x?'<br>Existente · '+detailExistingTC(i,x,ratio,res):'<br>Blindaje existente sin evaluar.')+'</div>'
  })
- let checkedCount=rows.filter(r=>r[9]>0).length,over=rows.filter(r=>r[9]>0&&r[7]>1).length
+ let checkedCount=rows.filter(r=>r[9]>0&&!(r[9]>[3,300][r[8]]&&r[7]>1)).length,over=rows.filter(r=>r[9]>0&&r[9]<=[3,300][r[8]]&&r[7]>1).length
  html+='<div class="item"><h2>5. Conclusión y revisión</h2><p>Total de puntos evaluados · '+rows.length+'. Superan P con el espesor registrado · '+over+'. Dentro de P · '+(checkedCount-over)+'. Sin evaluar · '+(rows.length-checkedCount)+'.</p><p>Verificar carga, materiales, ocupación, geometría, juntas, penetraciones y normativa aplicable. Esta estimación no certifica el diseño ni autoriza obras. Se requiere revisión independiente.</p><br>____________________________________<br>'+esc(data[5]||'Responsable de la revisión')+' · Firma y fecha</div>'
  memory.innerHTML=html
  if(!lessonPanel.hidden&&pairData.childElementCount){
@@ -686,7 +686,7 @@ function forecast(rows,C){
  let [,,T,P]=vals(puntos.children[j])
  factors.forEach((f,i)=>{
  let k=D*f,b=Math.min(1,P/(T*k))
- values.push([name,['Registro','Base','Año '+years][i],fmt(k),...C.map((c,l)=>{let x=thickness(b,c);return x>[3,300][l]?'Fuera de curva':fmt(x)}),!rows[j][9]?'Sin evaluar':ratio*f>1?'Supera P':'Dentro de P'])
+ values.push([name,['Registro','Base','Año '+years][i],fmt(k),...C.map((c,l)=>{let x=thickness(b,c);return x>[3,300][l]?'Fuera de curva':fmt(x)}),verdictTC(rows[j][8],rows[j][9],ratio*f)])
  })
  })
  table(['Punto','Carga','K (mGy/sem)','Pb (mm)','Concreto (mm)','Existente'],values)
@@ -915,7 +915,7 @@ importFile.onchange=async()=>{
 audit()
 
 function updateStats(rows){
- const stats=[['CTDI₁₀₀','DLP','Mapa'][active],kv.value+' kVp',rows.length||'—',rows.length?rows.filter(r=>r[9]>0&&r[7]>1).length:'—']
+ const stats=[['CTDI₁₀₀','DLP','Mapa'][active],kv.value+' kVp',rows.length||'—',rows.length?rows.filter(r=>r[9]>0&&r[9]<=[3,300][r[8]]&&r[7]>1).length:'—']
  seriesStats.querySelectorAll('span').forEach((el,i)=>el.textContent=stats[i])
  navPlan.hidden=mapMode
 }
@@ -1004,7 +1004,7 @@ function ecReport(rows){syncEC();let bricks=ladrillo(rows);extraTC=[["Ladrillo",
  addLine('p','ZC indica zona controlada y ZNC zona no controlada. U es documental y no modifica el modelo de radiación secundaria. Revise el objetivo P de cada punto en la sección 3.')
  pts.forEach((v,i)=>addLine('p',code(i)+' · Sustento de U · '+(v[3]||'Radiación secundaria de TC, U = 1')))
  addLine('h3','Resultados en milímetros')
- table(['Punto','Concreto','Plomo','Ladrillo','Existente','¿Dentro de P?'],rows.map((r,i)=>[code(i),r[4]>300?'Fuera de curva':r[4].toPrecision(6),r[3]>3?'Fuera de curva':r[3].toPrecision(6),bricks[i],r[9]?String(r[9]):'—',!r[9]?'Sin evaluar':r[7]>1?'No':'Sí']))
+ table(['Punto','Concreto','Plomo','Ladrillo','Existente','¿Dentro de P?'],rows.map((r,i)=>[code(i),r[4]>300?'Fuera de curva':r[4].toPrecision(6),r[3]>3?'Fuera de curva':r[3].toPrecision(6),bricks[i],r[9]?String(r[9]):'—',verdictTC(r[8],r[9],r[7])]))
  addLine('p','El resultado compara el espesor existente con el objetivo de kerma del proyecto. Adjuntar la evidencia de transmisión cuando se evalúe ladrillo.')
  for(let r of libraryTC.filter(selectedTC))addLine('p','Ficha declarada · '+infoTC(r))
  if(mortarResult.textContent){let copy=mortarResult.cloneNode(true);copy.removeAttribute('id');box.append(copy)}
@@ -1198,10 +1198,9 @@ function exportTC(kind){
  for(const {r:[n,K,B,pb,c,,res,ratio,i,x],j} of rows){
   add((j+1)+'. '+n+(roomTC(puntos.children[j])?' — '+roomTC(puntos.children[j]):''),'sub')
   add('Kerma inicial semanal = '+fmt(K)+' mGy/sem     |     B = '+fmt(B))
-  add('Plomo: '+(pb>3?'fuera de curva':fmt(pb)+' mm')+'     |     Concreto: '+(c>300?'fuera de curva':fmt(c)+' mm'),'result')
+  add('Plomo: '+(pb>3?'> 3 mm':fmt(pb)+' mm')+'     |     Concreto: '+(c>300?'> 300 mm':fmt(c)+' mm'),'result')
   for(const [name,v,coeff] of extraTC)if(coeff)add(name+' (dispersión del paciente): '+v[j]+(typeof v[j]==='number'?' mm':''))
-  if(lastTC[j][10])add('Barrera existente: '+lastTC[j][10])
-  if(x)add('Barrera existente: '+x+' mm de '+(i?'concreto':'plomo')+'. Kerma ponderado = '+fmt(res)+' mGy/sem. '+(ratio>1?'Supera P.':'Dentro del objetivo P.'))
+  if(x)add('Barrera existente: '+detailExistingTC(i,x,ratio,res))
  }
  add('Los espesores corresponden a materiales alternativos. Se calcula el espesor total de cada uno. Una barrera existente solo se evalúa si se ha indicado su espesor.')
  if(groupMode()&&kind!=='txt'){
@@ -1216,6 +1215,8 @@ function exportTC(kind){
  add(v[0]+'   |   '+labels.slice(1).map((l,i)=>l+' = '+v[i+1]).join('   |   '))
  }
  add('Método y referencias','h')
+ add('NCRP 147 (2004), §§ 4.1.1 a 4.1.3 (P, distancia y T). '+(mapMode?'§ 5.6.2. Lecturas del mapa aportado por el usuario.':ct?'Ec. 5.6. Índice periférico normalizado por mAs.':'Ecs. 5.10a y 5.10b. DLP total por examen. El factor 1,2 se aplica solo al cuerpo.'))
+ add('Ec. A.2, pp. 123–124, figuras A.2 y A.3. Si la barrera excede el intervalo gráfico, se conserva el espesor real y se evalúa una cota con el extremo de la gráfica. Se supone material homogéneo, continuo y de composición y densidad compatibles. El resultado se refiere al objetivo P del punto.')
  add('NCRP Report 147 (2004), sección 5.6 y figuras A.2 y A.3. Modelo de transmisión de Archer. Se utiliza U = 1. T representa la ocupación y P el objetivo de kerma en aire por semana.')
  if(!mapMode)add('Para acero 302, vidrio plano y placa de yeso se estimó únicamente la dispersión del paciente. Estos valores excluyen la fuga del tubo. Edwards, S. M. (2025). Physical and Engineering Sciences in Medicine, 48, 111–119, tabla 4. DOI 10.1007/s13246-024-01494-x.')
  add(mapMode?'Las lecturas del mapa corresponden al punto de interés. No se aplica una segunda corrección por distancia.':ct?'CTDI100 periférico normalizado. Se emplean los mAs reales por rotación y el pitch de cada adquisición.':'Se utiliza el DLP total de cada examen, incluidas todas sus fases una sola vez.')
@@ -1345,7 +1346,7 @@ function explainTC(idx,target){
  curves[kv.value].forEach(([a,b,g],j)=>{
  const v=[pb,con][j]
  line('b',(j?'Concreto estándar':'Plomo')+' · α = '+a+' mm⁻¹ · β = '+b+' mm⁻¹ · γ = '+g)
- line('p','x = ln[(('+fmt(B)+')^(−'+g+') + '+b+'/'+a+') / (1 + '+b+'/'+a+')] / ('+a+' × '+g+')'+(v>[3,300][j]?' · Fuera de curva.':' = '+fmt(v)+' mm'))
+ line('p','x = ln[(('+fmt(B)+')^(−'+g+') + '+b+'/'+a+') / (1 + '+b+'/'+a+')] / ('+a+' × '+g+')'+(v>[3,300][j]?' · Se requieren más de '+[3,300][j]+' mm.':' = '+fmt(v)+' mm'))
  })
  if(!mapMode)line('p','Edwards (2025), tabla 4. Solo dispersión del paciente, sin radiación de fuga.')
  for(const [label,values,coeff,limit] of extraTC){
@@ -1361,7 +1362,8 @@ function explainTC(idx,target){
  }
  if(!x)return
  line('h3','5. Comprobación del blindaje existente')
- line('p',x+' mm de '+(i?'concreto':'plomo')+' · B(x) = '+fmt(tr)+'. Kerma ponderado = '+fmt(K)+' × '+t+' × '+fmt(tr)+' = '+fmt(res)+' mGy/sem · '+fmt(100*ratio)+' % del objetivo P.')
+ line('p',detailExistingTC(i,x,ratio,res))
+ line('p','B('+Math.min(x,[3,300][i])+' mm) = '+fmt(tr)+'. '+fmt(K)+' × '+t+' × '+fmt(tr)+' = '+fmt(res)+' mGy/sem.')
  line('small','NCRP 147 · Sección 5.6 y figuras A.2 y A.3. Los cálculos usan valores sin redondear. Los porcentajes de aporte se redondean para su presentación.')
 }
 const cardinalTC=['Norte','Este','Sur','Oeste']
@@ -1430,7 +1432,7 @@ function diagramDataTC(){
  const data=sketchData()
  return data.map((r,j)=>{
   const row=puntos.children[j],result=lastTC[j]
-  const unit=(n,max)=>n>max?'Fuera de curva':String(+n.toPrecision(6)).replace('.',',')+' mm'
+  const unit=(n,max)=>n>max?'> '+max+' mm':String(+n.toPrecision(6)).replace('.',',')+' mm'
   return {...r,j,room:roomTC(row),pb:unit(result[3],3),con:unit(result[4],300),
     f:row.dataset.pos?+row.dataset.pos:null}
  })
@@ -1658,8 +1660,21 @@ function pointIssueTC(t,p,z){
  if(!(p.valueAsNumber>0))return [p,'El objetivo P debe ser mayor que 0 mGy/sem.']
  if(z.validity.badInput||z.valueAsNumber<0)return [z,'Escribe un espesor en mm mayor o igual a 0, o deja el campo vacío.']
 }
-function outsideTC(i,x){
- return x>[3,300][i]?x+' mm de '+(i?'concreto':'plomo')+'. Sin comprobar. La curva llega hasta '+[3,300][i]+' mm. Se calcula el espesor requerido.':''
+function checkExistingTC(i,x,D,T,P,C){
+ const used=Math.min(x,[3,300][i])
+ const tr=transmission(used,C[i]),residual=D*T*tr,ratio=residual/P
+ return {used,tr,residual,ratio}
+}
+function verdictTC(i,x,ratio){
+ if(!x)return 'Sin evaluar'
+ if(ratio<=1)return 'Cumple P'
+ return x>[3,300][i]?'Requiere verificación adicional':'No cumple P'
+}
+function detailExistingTC(i,x,ratio,res){
+ const used=Math.min(x,[3,300][i]),bound=used<x
+ return x+' mm de '+(i?'concreto':'plomo')+' · '+verdictTC(i,x,ratio)+'. '+
+ (bound?'Comprobación conservadora con '+used+' mm del mismo material. Kerma ponderado ≤ ':'Kerma ponderado = ')+
+ Number(res.toPrecision(7))+' mGy/sem.'+(bound&&ratio>1?' La cota no permite decidir si se cumple P.':'')
 }
 function rayFields(panel){
  const rows=wallRows()
@@ -1673,7 +1688,7 @@ function rayFields(panel){
   const [name,d,t,p,m,z]=r.querySelectorAll('input,select')
   const note=document.createElement('small');note.className='pointNote';note.style.cssText='color:#973806;grid-column:1/-1';note.setAttribute('role','status')
   function updateNote(){
-   note.textContent=outsideTC(m.selectedIndex,+z.value);note.hidden=!note.textContent
+   note.textContent='';note.hidden=true
   }
   updateNote()
   const sources=[r.querySelector('textarea'),t,p,m,z]
@@ -1918,8 +1933,7 @@ function lotCards(rows,mm){
  if(!mapMode)addText(card,'small','Estimación sin fuga del tubo')
  for(const [label,v] of extraTC)if(v[j]!==undefined&&v[j]!=='Sin datos')pair(label,v[j]+(typeof v[j]==='number'?' mm':''))
  pair('Kerma semanal',Number(K.toPrecision(6))+' mGy/sem');pair('Transmisión B',Number(B.toPrecision(6)))
- if(rows[j][10])addText(card,'p',rows[j][10])
- if(x)pair('Barrera existente',x+' mm de '+(i?'concreto':'plomo')+(ratio>1?' · No cumple P':' · Cumple P'))
+ if(x)pair('Barrera existente',x+' mm de '+(i?'concreto':'plomo')+' · '+verdictTC(i,x,ratio))
  const details=document.createElement('details');addText(details,'summary','Ver procedimiento');const div=document.createElement('div');explainTC(j,div);details.append(div);card.append(details)
  })
 }
@@ -1930,7 +1944,7 @@ function presentTC(){
  eqTC.hidden=mode!=='eq';focusTC.hidden=mode!=='single';batchTC.hidden=!groupMode()
  onePrint.hidden=mode!=='single'||puntos.children.length<2;if(mode==='eq'){updateEquivTC();return}
  const rows=lastTC,idx=Math.max(0,Math.min(rows.length-1,pickTC.selectedIndex))
- const mm=(x,n)=>x>[3,300][n]?'Fuera de curva':Number(x.toPrecision(6))+' mm'
+ const mm=(x,n)=>x>[3,300][n]?'> '+[3,300][n]+' mm':Number(x.toPrecision(6))+' mm'
  pickTC.replaceChildren(...rows.map(([n],j)=>new Option((j+1)+' · '+n,j)))
  pickTC.selectedIndex=idx
  oneTC.replaceChildren();batchTC.replaceChildren()
@@ -1949,15 +1963,15 @@ function presentTC(){
  wallCard.className='thicknessTC';dataCard.className='metricsTC'
  const title=document.createElement('h2');title.textContent='Espesor de blindaje'
  oneTC.append(title,wallCard,dataCard)
- metric(wallCard,'Plomo',pb>3?'Fuera de curva':labelNum(pb)+' mm')
- metric(wallCard,'Concreto',con>300?'Fuera de curva':labelNum(con)+' mm')
+ metric(wallCard,'Plomo',pb>3?'> 3 mm':labelNum(pb)+' mm')
+ metric(wallCard,'Concreto',con>300?'> 300 mm':labelNum(con)+' mm')
  for(const [material,values,coeff] of extraTC){
   const value=values[idx]
   if(value!==undefined&&value!=='Sin datos')metric(wallCard,material+(coeff?" · sin fuga del tubo":""),Number.isFinite(+value)?labelNum(+value)+' mm':value)
  }
  metric(dataCard,'Kerma inicial semanal',labelNum(K)+' mGy/sem')
  metric(dataCard,'Transmisión requerida (B)',labelNum(B))
- if(x)line('p',x+' mm de '+(i?'concreto':'plomo')+' · '+(ratio>1?'Supera el objetivo':'Dentro del objetivo'))
+ if(x)line('p',x+' mm de '+(i?'concreto':'plomo')+' · '+verdictTC(i,x,ratio))
  if(lessonMode)line('small','Caso académico con supuestos pendientes de confirmar.')
  explainTC(idx)
  if(rows.length>1){const back=document.createElement('button');back.type='button';back.textContent='Ver todas las barreras';back.onclick=()=>{modes.querySelector('[value=batch]').checked=true;presentTC();modes.dispatchEvent(new Event('input'));reviewTC.scrollIntoView()};oneTC.append(back)}
@@ -2011,13 +2025,10 @@ let B=Math.min(1,c.value/(D*b.value))
 if(!(a.value>0&&b.value>0&&b.value<=1&&c.value>0&&D>0&&isFinite(D)&&B>0))valid=false
 let [pb,con]=C.map(c=>thickness(B,c))
 let i=m.selectedIndex,x=+z.value
-const outside=diagramMode()?outsideTC(i,x):''
-if(outside)x=0
-if(m.selectedIndex<0||!z.value||x<0||x>[3,300][i])valid=false
-let tr=transmission(x,C[i])
-let residual=D*tr*b.value, ratio=residual/c.value
+if(i<0||!z.value||!Number.isFinite(x)||x<0)valid=false
+let {tr,residual,ratio}=checkExistingTC(i<0?0:i,x,D,+b.value,+c.value,C)
 if(!Number.isFinite(ratio)||residual<=0) valid=false
-results.push([s,D,B,pb,con,tr,residual,ratio,i,x,outside])
+results.push([s,D,B,pb,con,tr,residual,ratio,i,x])
 }}
 if(valid&&!mapMode&&linked()){
  let [n,d,B,pb,con]=results[[...puntos.children].indexOf(linked())]
@@ -2033,7 +2044,7 @@ if(lessonMode){let note=document.createElement('aside');note.textContent=lessonN
 for(let [s,D,B,pb,con,tr,residual,ratio,i,x] of results){
 let r=document.createElement('article');r.innerHTML='<b></b><p>Sin blindaje · '+D.toPrecision(6)+' mGy/sem　|　Transmisión B · '+B.toPrecision(6)+'</p><strong>'+(B===1?'El modelo no requiere atenuación adicional':(pb>3?'Pb fuera de curva':pb.toPrecision(7)+' mm de Pb')+'　o　'+(con>300?'Concreto fuera de curva':con.toPrecision(7)+' mm de concreto'))+'</strong>';r.firstChild.textContent=s;let info=document.createElement('p')
 info.style.cssText='border-left:4px solid '+(ratio>1?'#b04513':'#08776c')+';padding:10px;background:#f2f6f7'
-info.textContent=x+' mm de '+(i?'concreto':'plomo')+' · Transmisión existente '+tr.toPrecision(8)+' · Kerma semanal ponderado por T = '+residual.toPrecision(6)+' mGy/sem ('+(100*ratio).toPrecision(5)+' % de P). '+(ratio>1?'Supera el objetivo calculado.':'Dentro del objetivo calculado.')
+info.textContent=detailExistingTC(i,x,ratio,residual)
 info.textContent+=sameExtra(i,x,pb,con);if(x)r.append(info);out.append(r)}
 }
 function load(){
@@ -2108,7 +2119,7 @@ function explainErrorTC(){
    if(!scan){
     if(+b.value>1)return issue(b,prefix+'La ocupación T no puede superar 1.')
     const max=m.selectedIndex?300:3
-    if(!z.value||z.valueAsNumber<0||z.valueAsNumber>max)return issue(z,prefix+(z.value?'Espesor fuera de intervalo ('+z.value+' mm). ':'')+'Para '+m.value.toLowerCase()+' se admiten de 0 a '+max+' mm. Corrige el dato o pulsa «Omitir comprobación».')
+    if(!z.value||z.valueAsNumber<0)return issue(z,prefix+'Escribe un espesor no negativo en mm.')
    }
   }
  }
