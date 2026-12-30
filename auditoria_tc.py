@@ -49,8 +49,27 @@ for path in ('editor/index.html','Blindaje-TC-v1.0-RC9.html'):
   return s[i:s.index(b,i)]
  js='\n'.join(line for line in s.splitlines() if line.startswith(('const curves=', 'function loadCT(', 'function loadDLP(', 'function transmission(', 'function thickness(')))
  js+='\n'+fragment('function checkExistingTC','function rayFields')+fragment('function stepsTC','let expandSteps')+fragment('function scatterEdwardsTC','function exportTC')
+ js+=fragment('const eqNames=', 'function updateEquivTC')
  js+="""
- const [samples,ref,series]=JSON.parse(require('fs').readFileSync(0,'utf8'))
+ const [samples,ref,series]=JSON.parse(require("fs").readFileSync(0,"utf8"))
+ let comparisons=0
+ for(const v of [120,140])for(let i=0;i<5;i++)for(const frac of [0,.1,.5,1]){
+  const x=frac*[3.6,200,30,200,100][i]
+  const models=eqModels(v,i,x)
+  if(models.length!==(i<2?2:1))throw Error('Modelos')
+  for(const m of models){
+   if(x>m.limit){if(m.B!==null)throw Error('Origen');continue}
+   for(const r of m.rows){
+    if(r.y===null){if(transmission(r.limit,r.params)<=m.B)throw Error('Intervalo')}
+    else check(transmission(r.y,r.params),m.B)
+    comparisons++
+   }
+  }
+ }
+ check(eqModels(120,0,3)[0].rows[1].y,thickness(transmission(3,ref[120][0]),ref[120][1]))
+ console.log('Equivalencias comprobadas:',comparisons)
+ 
+
  let mapMode=false,kv={value:120}
  function check(v,w){if(!Number.isFinite(v)||Math.abs(v-w)>1e-10*Math.max(1,Math.abs(w)))throw Error([v,w])}
  for(const v of [120,140]){
