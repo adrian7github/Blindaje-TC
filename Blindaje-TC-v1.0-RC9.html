@@ -369,6 +369,16 @@ body.drawLayout #puntos article>label{max-width:620px}
 .wallControls button{background:white;border:1px solid #aac8c7;color:#064e48;padding:9px;box-shadow:none}
 #tcResults .tcCards p,#roomEntry p,#batchTC>p{font-size:14px;line-height:1.45}
 @media(max-width:730px){body.lotLayout #puntos,.tcCards,.tcSketch,body.lotLayout #protocolos{grid-template-columns:1fr}body.lotLayout #tcResults #reviewTC{padding:10px}}
+}@media screen{
+#metaFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:8px 14px;padding:10px 0}
+#metaFields label,.openingTools label{display:grid;gap:4px;min-width:0;font-size:14px;margin:0}
+#metaFields input,.openingTools select,#puntos textarea{width:100%!important;max-width:100%;min-width:0;box-sizing:border-box;border:1px solid #d8dfe4;border-radius:8px;padding:8px;background:#f0f4f8;color:#172d3e;font:inherit}
+#puntos textarea{height:39px;resize:vertical}
+.openingTools{display:grid;grid-template-columns:2fr 1fr 2fr;gap:10px;background:#f4f8f8;border-radius:10px;padding:12px;margin:12px 0}
+.openingTools p{grid-column:1/-1;margin:0;font-size:14px}
+.openingTools input{width:100%;min-width:0;accent-color:#00695f}
+#batchTC .tcSketch canvas{touch-action:pan-y}
+@media(max-width:670px){.openingTools{grid-template-columns:1fr}}
 }</style><script>
 const curves={120:[[2.246,5.73,.547],[.0383,.0142,.658]],140:[[2.009,3.99,.342],[.0336,.0122,.519]]}
 let ct=true,mapMode=false,sets=[null,null,null],points=[null,null],seq=0
@@ -510,7 +520,7 @@ room.onclick=e=>{
  }
 }
 
-const metaLabels=['Establecimiento','Sala y ubicación','Fabricante y modelo','Serie del equipo','Fecha del estudio','Responsable','Fuente de los datos','Criterio para P y T']
+const metaLabels=['Institución','Sala o ubicación','Equipo de TC (marca y modelo)','Serie del equipo','Fecha del estudio','Responsable','Fuente de los datos','Criterio para P y T']
 metaFields.innerHTML=metaLabels.map(l=>'<label>'+l+'<input maxlength="180" style="width:235px"></label>').join('')
 function sameExtra(i,x,pb,con){
  const total=i?con:pb
@@ -1110,10 +1120,12 @@ function exportTC(kind){
  const blocks=[], add=(t,k='p')=>blocks.push([String(t),k])
  const fmt=n=>String(+n.toPrecision(7))
  add('Memoria de cálculo del blindaje en tomografía computarizada','title')
+ const header=vals(metaFields)
+ for(const i of [0,1,2,5,4])if(header[i]?.trim())add(metaLabels[i]+': '+(i===4?header[i].split('-').reverse().join('/'):header[i].trim()))
  add('Fecha de elaboración: '+date);add('Método: '+route.selectedOptions[0].text+'. Tensión: '+kv.value+' kVp.')
  add('Resumen de resultados','h')
  for(const {r:[n,K,B,pb,c,,res,ratio,i,x],j} of rows){
-  add((j+1)+'. '+n,'sub')
+  add((j+1)+'. '+n+(roomTC(puntos.children[j])?' — '+roomTC(puntos.children[j]):''),'sub')
   add('Kerma inicial semanal = '+fmt(K)+' mGy/sem     |     B = '+fmt(B))
   add('Plomo: '+(pb>3?'fuera de curva':fmt(pb)+' mm')+'     |     Concreto: '+(c>300?'fuera de curva':fmt(c)+' mm'),'result')
   for(const [name,v,coeff] of extraTC)if(coeff)add(name+' (dispersión del paciente): '+v[j]+(typeof v[j]==='number'?' mm':''))
@@ -1123,7 +1135,7 @@ function exportTC(kind){
  if(groupMode()&&kind!=='txt'){
  add('Croquis de la sala sin escala','page')
  add('Vista aérea y vista lateral. Las medidas corresponden a los puntos ocupados.','drawing')
- sketchData().forEach((r,j)=>add((j+1)+'. '+r.name+(r.name===wallTitles[r.side]?'':' — '+(r.kind?'en ':'')+wallTitles[r.side])+', '+r.d))
+ diagramDataTC().forEach((r,j)=>add((j+1)+'. '+r.name+(r.name===wallTitles[r.side]?'':' — '+(r.kind?'en ':'')+wallTitles[r.side])+(r.room?' ('+r.room+')':'')+', '+r.d+'. Pb: '+r.pb+'. Concreto: '+r.con+'.'))
  }
  add('Carga de trabajo semanal','h')
  const labels=mapMode?['Mapa','Rotaciones/sem','mAs de referencia','mAs clínicos','kVp']:ct?['Adquisición','Fantoma','Adquisiciones/sem','Longitud (cm)','Pitch','mAs/rotación','nCTDI100 (mGy/mAs)']:['Examen','Fantoma','Exámenes/sem','DLP (mGy·cm)']
@@ -1190,7 +1202,7 @@ function makeTCpdf(blocks,date){
  if(k==='drawing'){
   line(raw,72,y);y+=17
   for(let j=0;j<2;j++){
-   ctx.save();ctx.translate(142,y);ctx.scale(.74,.74);sketchDraw(ctx,sketchData(),j);ctx.restore();y+=238
+   ctx.save();ctx.translate(120,y);ctx.scale(.59,.59);diagramDrawTC(ctx,j);ctx.restore();y+=261
   }
   if(sketchData().some(r=>r.kind)){line('P = puerta, V = ventana. El número corresponde a la lista de barreras.',72,y);y+=20}
   continue
@@ -1244,8 +1256,7 @@ function explainTC(idx,target){
  }
  const line=(tag,s)=>{const el=document.createElement(tag);el.textContent=s;box.append(el)}
  line('h3',name+' · '+route.selectedOptions[0].text+' · '+kv.value+' kVp')
- const identity=vals(metaFields)
- identity.forEach((v,j)=>{if(v.trim())line('p',metaLabels[j]+' · '+v)})
+
  line('p',(mapMode?'Lectura en el punto':'Distancia '+d+' m')+' · T = '+t+' · P = '+p+' mGy/sem · U = 1 (radiación secundaria)')
  if(lessonMode)line('p',lessonNote)
  line('h3','1. Aporte por adquisición o examen')
@@ -1292,10 +1303,23 @@ function makeWall(i,kind,side){
  let name=kind?kind+' '+n:wallTitles[i]
  while(wallRows().some(r=>vals(r)[0]===name))name=kind?kind+' '+(++n):name+' (losa)'
  const row=add(false,name,'',1,.02,false,'','','',true)
+ if(kind){
+  const spots=[0,...wallRows().filter(r=>r.dataset.kind&&+r.dataset.side===side).map(r=>+r.dataset.pos).sort((a,b)=>a-b),1]
+  let best=-1
+  for(let j=1;j<spots.length;j++)if(spots[j]-spots[j-1]>best){
+   best=spots[j]-spots[j-1];row.dataset.pos=String((spots[j]+spots[j-1])/2)
+  }
+ }
  row.dataset.side=String(side??i);row.dataset.kind=kind||''
  const label=document.createElement('strong');label.className='sideTitle'
- label.textContent=kind?name+' en '+wallTitles[side].toLowerCase():wallTitles[i]
+ label.textContent=kind?name:wallTitles[i]
  row.prepend(label)
+ const title=row.querySelector('label')
+ title.firstChild.textContent='Nombre de la barrera'
+ const adj=document.createElement('label'),field=document.createElement('textarea')
+ adj.textContent='Área contigua (opcional)';field.rows=1;field.maxLength=60;field.placeholder='Oficina, baño, vestíbulo…'
+ field.oninput=()=>{row.dataset.room=field.value.replace(/\s+/g,' ')}
+ adj.append(field);title.after(adj)
  const remove=row.querySelector(':scope > button')
  if(!kind&&i<4)remove.hidden=true
  else remove.onclick=()=>{row.remove();chosenWall=side??0;calc()}
@@ -1322,8 +1346,122 @@ function modeChanged(){
  }
  calc()
 }
+function roomTC(row){return (row.dataset.room||'').trim()}
+function diagramDataTC(){
+ const data=sketchData()
+ return data.map((r,j)=>{
+  const row=puntos.children[j],result=lastTC[j]
+  const unit=(n,max)=>n>max?'Fuera de curva':String(+n.toPrecision(6)).replace('.',',')+' mm'
+  return {...r,j,room:roomTC(row),pb:unit(result[3],3),con:unit(result[4],300),
+    f:row.dataset.pos?+row.dataset.pos:null}
+ })
+}
+const edgesTC=[[158,107,442,107],[442,107,442,319],[158,319,442,319],[158,107,158,319],[63,126,537,126],[63,300,537,300]]
+function diagramDrawTC(ctx,vertical,selected=-1){
+ const data=diagramDataTC(),hits=[]
+ ctx.save()
+ ctx.fillStyle='#f3f7f8';ctx.fillRect(0,0,600,426)
+ ctx.fillStyle='white';ctx.fillRect(...(vertical?[63,126,474,174]:[158,107,284,212]))
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineCap='round'
+ const line=(x,y,u,v,c,w)=>{ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()}
+ const label=(t,x,y,color='#214354',size=16,max=140)=>{ctx.fillStyle=color;ctx.font='600 '+size+'px Arial';ctx.fillText(t,x,y,max)}
+ const coords=[[300,14],[521,169],[300,336],[79,169],[300,25],[300,326]]
+ for(const i of vertical?[4,5]:[0,1,2,3]){
+  const [x,y,u,v]=edgesTC[i],[a,b]=coords[i],r=data.find(q=>q.side===i&&!q.kind)
+  const max=i===1||i===3?144:410
+  line(300,213,(x+u)/2,(y+v)/2,'#c7d9dd',1.5)
+  line(x,y,u,v,r?'#12675f':'#a5b7ba',5)
+  label(wallTitles[i]+(r?' · '+r.d:''),a,b,'#345160',15,max)
+  if(!r){label('Sin evaluar',a,b+23,'#61717b');continue}
+  const room=r.room||(r.name===wallTitles[i]?'':r.name)
+  if(room)label(room.length>(max===144?17:40)?room.slice(0,max===144?16:39)+'…':room,a,b+21,'#132f45',18,max)
+  label('Pb '+r.pb,a,b+(room?44:27),'#00695f',17,max)
+  label('Concreto '+r.con,a,b+(room?65:49),'#00695f',16,max)
+  const items=data.filter(o=>o.kind&&o.side===i)
+  for(const [k,o] of items.entries()){
+   const f=o.f??(k+1)/(items.length+1),xx=x+(u-x)*f,yy=y+(v-y)*f
+   const t=Math.min(.053,.34/(items.length+1))
+   const c=o.j===selected?'#be5200':o.kind==='Puerta'?'#70419a':'#1678ad'
+   line(xx-(u-x)*t,yy-(v-y)*t,xx+(u-x)*t,yy+(v-y)*t,c,11)
+   const tx=xx+[0,-24,0,24][i],ty=yy+[21,0,-21,0][i]
+   label((o.kind==='Puerta'?'P':'V')+(o.j+1),tx,ty,c,15)
+   hits.push({x:xx,y:yy,j:o.j},{x:tx,y:ty,j:o.j})
+  }
+ }
+ ctx.fillStyle='#00695f';ctx.beginPath();ctx.arc(300,213,8,0,Math.PI*2);ctx.fill()
+ label('Isocentro',300,237,'#00695f')
+ ctx.restore();return hits
+}
+function placeTC(j,side,f){
+ const rows=wallRows(),r=rows[j]
+ if(!r?.dataset.kind||side<0||side>3||!Number.isFinite(f))return
+ const others=rows.filter(o=>o!==r&&o.dataset.kind&&+o.dataset.side===side)
+ const gap=Math.min(.145,.78/(others.length+1))
+ const bound=x=>Math.max(.075,Math.min(.925,x))
+ const items=[...others.map(o=>({o,f:+o.dataset.pos||.5})),{o:r,f:bound(f)}].sort((a,b)=>a.f-b.f)
+ items.forEach((e,i)=>e.f=Math.max(e.f,i?items[i-1].f+gap:.075))
+ for(let k=items.length-1;k>=0;k--){
+  const e=items[k];e.f=Math.min(e.f,k===items.length-1?.925:items[k+1].f-gap)
+  e.o.dataset.pos=String(e.f)
+ }
+ r.dataset.side=String(side);r.dataset.placed='1'
+ r.querySelector('.sideTitle').textContent=vals(r)[0]+' en '+wallTitles[side].toLowerCase()
+ const detail=batchTC.querySelector('[data-opening="'+j+'"]')
+ if(detail)detail.textContent=r.dataset.kind+' en '+wallTitles[side].toLowerCase()
+}
+function resultSketchTC(){
+ const box=document.createElement('div'),views=document.createElement('div'),canvases=[]
+ views.className='tcSketch';box.append(views)
+ const data=diagramDataTC(),openings=data.filter(d=>d.kind)
+ let current=-1,hits=[]
+ for(const title of ['Vista aérea','Vista lateral']){
+  const fig=document.createElement('div'),h=document.createElement('h3'),c=document.createElement('canvas')
+  h.textContent=title;c.width=1200;c.height=852;c.getContext('2d').scale(2,2)
+  fig.append(h,c);views.append(fig);canvases.push(c)
+ }
+ function paint(){
+  hits=diagramDrawTC(canvases[0].getContext('2d'),false,current)
+  diagramDrawTC(canvases[1].getContext('2d'),true)
+ }
+ paint()
+ if(!openings.length)return box
+ for(const hit of hits)if(!puntos.children[hit.j].dataset.pos){
+  const [x,y,u,v]=edgesTC[data[hit.j].side]
+  puntos.children[hit.j].dataset.pos=String(u===x?(hit.y-y)/(v-y):(hit.x-x)/(u-x))
+ }
+ const tools=document.createElement('div');tools.className='openingTools'
+ tools.innerHTML='<p>Arrastra una puerta (P) o ventana (V) a cualquier pared. Solo cambia el croquis. Para modificar el cálculo, edita la distancia y vuelve a calcular.</p><label>Abertura<select></select></label><label>Pared<select></select></label><label>Posición<input type="range" min="7.5" max="92.5" step="0.5"></label>'
+ const [pick,wall]=tools.querySelectorAll('select'),slider=tools.querySelector('input')
+ for(const o of openings)pick.add(new Option((o.kind==='Puerta'?'P':'V')+(o.j+1)+' · '+o.name,o.j))
+ wallTitles.slice(0,4).forEach((n,k)=>wall.add(new Option(n,k)))
+ function sync(j){
+  current=j;pick.value=String(j);const r=puntos.children[j]
+  wall.value=r.dataset.side;slider.value=100*+r.dataset.pos;paint()
+ }
+ function move(side,f){placeTC(+pick.value,side,f);sync(+pick.value)}
+ tools.oninput=e=>{e.stopPropagation();if(e.target===pick)sync(+pick.value);else move(+wall.value,+slider.value/100)}
+ const c=canvases[0];c.style.touchAction='none';c.style.cursor='grab'
+ const point=e=>{const b=c.getBoundingClientRect();return [(e.clientX-b.left)*600/b.width,(e.clientY-b.top)*426/b.height]}
+ c.onpointerdown=e=>{
+  const [x,y]=point(e),near=hits.map(h=>({...h,d:Math.hypot(x-h.x,y-h.y)})).sort((a,b)=>a.d-b.d)[0]
+  if(!near||near.d>27)return
+  sync(near.j);c.setPointerCapture(e.pointerId)
+ }
+ c.onpointermove=e=>{
+  if(!c.hasPointerCapture(e.pointerId))return
+  const [x,y]=point(e)
+  const nearest=edgesTC.slice(0,4).map(([a,b,u,v],side)=>{
+   const f=Math.min(1,Math.max(0,u===a?(y-b)/(v-b):(x-a)/(u-a)))
+   return {side,f,d:Math.hypot(x-a-f*(u-a),y-b-f*(v-b))}
+  }).sort((a,b)=>a.d-b.d)[0]
+  move(nearest.side,nearest.f)
+ }
+ box.append(tools);sync(openings[0].j)
+ return box
+}
+
 function sketchData(){
- return wallRows().map(r=>({name:vals(r)[0],side:+r.dataset.side,kind:r.dataset.kind,d:wallDistance(r)}))
+ return wallRows().map(r=>({name:vals(r)[0],placed:!!r.dataset.placed,side:+r.dataset.side,kind:r.dataset.kind,d:wallDistance(r)}))
 }
 function sketchDraw(ctx,data,vertical,active=-1){
  ctx.save()
@@ -1342,9 +1480,10 @@ function sketchDraw(ctx,data,vertical,active=-1){
  line(x,y,u,v,color,5)
  label(wallTitles[i],a,b,color);label(j<0?(active<0?'Sin evaluar':'Añadir'):data[j].d,a,b+18,'#234359',13)
  hits.push([a,b+8,j,i]);hits.push([(x+u)/2,(y+v)/2,j,i])
- const items=data.map((r,k)=>({...r,k})).filter(r=>r.kind&&r.side===i)
+ const items=data.map((r,k)=>({...r,k})).filter(r=>r.kind&&r.side===i&&r.placed)
  items.forEach((r,k)=>{
- const f=(k+1)/(items.length+1),xx=x+(u-x)*f,yy=y+(v-y)*f
+ const pos=+puntos.children[r.k].dataset.pos
+ const f=pos?(i>=2?1-pos:pos):((k+1)/(items.length+1)),xx=x+(u-x)*f,yy=y+(v-y)*f
  const t=Math.min(.065,.36/(items.length+1))
  line(xx-(u-x)*t,yy-(v-y)*t,xx+(u-x)*t,yy+(v-y)*t,r.k===active?'#ce590e':r.kind==='Puerta'?'#79529e':'#258ac3',9)
  const px=xx+[0,-20,0,20][i],py=yy+[20,0,-20,0][i]
@@ -1370,7 +1509,7 @@ function sketchPanel(edit){
  }
  fig.append(h,canvas);box.append(fig)
  }
- if(data.some(r=>r.kind)){
+ if(data.some(r=>r.kind&&r.placed)){
  const note=document.createElement('small');note.style.gridColumn='1/-1'
  note.textContent='P = puerta, V = ventana. El número identifica la barrera en la lista.';box.append(note)
  }
@@ -1399,7 +1538,7 @@ function refreshWalls(){
  if(edit)panel.append(sketchPanel(true))
  const controls=document.createElement('div');controls.className='wallControls'
  function action(title,fn){const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=fn;controls.append(b)}
- const side=document.createElement('select');side.setAttribute('aria-label','Pared para añadir puerta o ventana')
+
  if(edit){
  const list=document.createElement('select');list.setAttribute('aria-label','Barrera a editar')
  rows.forEach((r,j)=>list.add(new Option((j+1)+'. '+vals(r)[0]+' · '+wallDistance(r),j)))
@@ -1408,25 +1547,26 @@ function refreshWalls(){
  }
  for(let i=4;i<=5;i++)if(!rows.some(r=>+r.dataset.side===i))action('+ '+wallTitles[i],()=>chooseWall(-1,i))
  const divider=document.createElement('div');divider.style.flexBasis='100%';controls.append(divider)
- for(let i=0;i<4;i++)side.add(new Option(wallTitles[i],i))
- side.selectedIndex=Math.min(3,+rows[chosenWall].dataset.side)
- side.oninput=e=>{e.stopPropagation();chosenWall=+side.value;refreshWalls()}
- controls.append(side)
- for(const kind of ['Puerta','Ventana'])action('+ '+kind,()=>{makeWall(-1,kind,+side.value);chosenWall=puntos.children.length-1;calc();puntos.lastElementChild.scrollIntoView({block:'nearest'})})
+
+ for(const kind of ['Puerta','Ventana'])action('+ '+kind,()=>{makeWall(-1,kind,0);chosenWall=puntos.children.length-1;calc();puntos.lastElementChild.scrollIntoView({block:'nearest'})})
  panel.append(controls)
+ if(rows.some(r=>r.dataset.kind)){
+ const info=document.createElement('small');info.textContent='Después de calcular, ubica las puertas y ventanas en el croquis de resultados.';panel.append(info)
+ }
 }
 function lotCards(rows,mm){
  const addText=(parent,tag,str)=>{const e=document.createElement(tag);e.textContent=str;parent.append(e);return e}
  addText(batchTC,'h2','Resultados por barrera')
- addText(batchTC,'p','Esquema sin escala. Las cotas representan las distancias ingresadas hasta el punto ocupado.')
- batchTC.append(sketchPanel(false))
+ addText(batchTC,'p','Croquis sin escala. Pb indica el espesor de plomo. Las distancias se miden hasta el punto ocupado.')
+ batchTC.append(resultSketchTC())
  if(!mapMode)addText(batchTC,'p','Los espesores de acero, vidrio y yeso consideran únicamente los rayos X dispersados por el paciente. Excluyen la radiación de fuga del tubo.')
  const grid=document.createElement('div');grid.className='tcCards';batchTC.append(grid)
  rows.forEach(([n,K,B,pb,c,tr,res,ratio,i,x],j)=>{
  const card=document.createElement('div');grid.append(card)
  const row=puntos.children[j]
  addText(card,'h3',(j+1)+'. '+n+' · '+wallDistance(row))
- if(row.dataset.kind)addText(card,'small',row.dataset.kind+' en '+wallTitles[+row.dataset.side].toLowerCase())
+ if(roomTC(row))addText(card,'small','Área contigua: '+roomTC(row))
+ if(row.dataset.kind)addText(card,'small',row.dataset.kind+' en '+wallTitles[+row.dataset.side].toLowerCase()).dataset.opening=j
  function pair(label,val){const d=document.createElement('div');d.className='pairTC';addText(d,'span',label);addText(d,'strong',val);card.append(d)}
  pair('Plomo',mm(pb,0));pair('Concreto',mm(c,1))
  if(!mapMode)addText(card,'small','Estimación sin fuga del tubo')
@@ -1627,7 +1767,7 @@ function simpleView(){
  }
  const nav=document.querySelector('nav')
  nav.hidden=true
- const help=chooser.querySelector('details');help.id='tcGuide';chooser.before(help);identityTC.hidden=true;help.append(normal);help.insertAdjacentHTML('beforeend','<p>La distancia se mide desde el isocentro hasta el punto ocupado. T indica la fracción de ocupación y P es el objetivo semanal de kerma en aire (mGy/sem). En TC convencional se considera radiación secundaria con U = 1.</p><p>Para comparar una barrera instalada, indica su material y espesor. Para calcular desde cero, usa 0 mm. </p>')
+ const help=chooser.querySelector('details');help.id='tcGuide';chooser.before(help,identityTC);identityTC.hidden=false;help.append(normal);help.insertAdjacentHTML('beforeend','<p>La distancia se mide desde el isocentro hasta el punto ocupado. T indica la fracción de ocupación y P es el objetivo semanal de kerma en aire (mGy/sem). En TC convencional se considera radiación secundaria con U = 1.</p><p>Para comparar una barrera instalada, indica su material y espesor. Para calcular desde cero, usa 0 mm. </p>')
  const fileBox=fold('Proyectos y ejemplos',[project],workload)
  const extra=fold('Otros materiales y simulaciones',[design,demand,comparePanel,materials,mortar,brick],design)
  fold('Ladrillo y mortero baritado · curvas de transmisión',[brick,mortar,materials],design)
@@ -1635,7 +1775,11 @@ function simpleView(){
  fold('Simular un aumento de estudios por semana',[demand],demand)
  fold('Comparar la misma carga con DLP',[comparePanel],comparePanel)
  ecuador.hidden=true;identityTC.append(ecuador)
- identityTC.querySelector('summary').textContent='Datos para el informe (opcional)'
+ identityTC.querySelector('summary').textContent='Datos de la memoria de cálculo (opcional)'
+ const fieldsTC=metaFields.querySelectorAll('input')
+ for(const i of [3,6,7])fieldsTC[i].parentElement.hidden=true
+ fieldsTC[4].type='date'
+ metaFields.oninput=e=>e.stopPropagation()
  help.querySelector('summary').textContent='Guía de uso'
  const geo=fold('Plano de la sala y distancias automáticas',[plan],plan)
  const hint=barriers.querySelector('p');if(hint)hint.remove()
